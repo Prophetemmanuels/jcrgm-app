@@ -289,7 +289,7 @@
 
     /* ---- update bar ---- */
     '.upd{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));',
-    '  z-index:2147483000;max-width:420px;margin:0 auto;display:none;align-items:center;gap:10px;',
+    '  z-index:2147483000;pointer-events:auto;max-width:420px;margin:0 auto;display:none;align-items:center;gap:10px;',
     '  background:#16295e;color:#fff;border:1px solid rgba(255,215,0,.3);border-radius:16px;',
     '  padding:11px 12px;font-size:13px;font-weight:600;box-shadow:0 14px 34px rgba(6,12,30,.4)}',
     '.upd.show{display:flex}',
@@ -497,6 +497,8 @@
     if (sh) sh.style.pointerEvents = 'auto';
     var sc = box.querySelector('.scrim');
     if (sc) sc.style.pointerEvents = 'auto';
+    var upd = box.querySelector('.upd');
+    if (upd) upd.style.pointerEvents = 'auto';
     if (sheetOpen && sh) { sc.classList.add('show'); sh.classList.add('show'); }
     syncExternalButtons();
   }

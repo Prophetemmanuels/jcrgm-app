@@ -5831,6 +5831,39 @@ document.addEventListener("visibilitychange", function(){ if(!document.hidden) u
         data-wait-for="none"
         defer></script>
 <script>
+/* Compatibility fix: an older cached installer left the update bar inside a
+   pointer-events:none host, so taps passed through to the page underneath. */
+(function(){
+  function wireUpdateBar(){
+    try{
+      var host=document.getElementById('jcrgm-install-host');
+      if(!host) return false;
+      var root=host.shadowRoot||host;
+      function fix(){
+        var bar=root.querySelector&&root.querySelector('.upd');
+        if(bar && bar.style.pointerEvents!=='auto') bar.style.pointerEvents='auto';
+      }
+      fix();
+      if(window.MutationObserver){
+        var observer=new MutationObserver(fix);
+        observer.observe(root,{childList:true,subtree:true});
+      }
+      return true;
+    }catch(e){ return false; }
+  }
+  function start(){
+    if(wireUpdateBar()) return;
+    var tries=0;
+    var timer=setInterval(function(){
+      tries++;
+      if(wireUpdateBar()||tries>=40) clearInterval(timer);
+    },250);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start);
+  else start();
+})();
+</script>
+<script>
 /* App shortcuts — long-press the installed icon for quick actions */
 (function(){
   try{

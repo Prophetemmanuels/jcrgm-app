@@ -44,4 +44,5 @@ To test as a new visitor, use a private/incognito window or clear the site's sto
 - `manifest.webmanifest` parsed as valid JSON.
 - Desktop, iPhone, and already-installed/standalone flows passed browser-like smoke tests.
 - Icon dimensions and file references were checked.
-- The service worker cache version was raised to `jcrgm-v2.0.0`, and navigation caching now preserves each page under its own URL.
+- The service worker cache version was raised to `jcrgm-v2.0.1`, and navigation caching now preserves each page under its own URL.
+- The **A new version of JCRGM is ready → Update** bar now captures taps correctly instead of passing them through to controls behind it. A compatibility patch in `index.html` also repairs this for visitors still running the older cached installer.
