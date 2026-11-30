@@ -11,6 +11,13 @@
     "minimal-ui",
     "browser"
   ],
+  "launch_handler": {
+    "client_mode": [
+      "navigate-existing",
+      "auto"
+    ]
+  },
+  "handle_links": "preferred",
   "orientation": "any",
   "background_color": "#101d44",
   "theme_color": "#101d44",
@@ -22,6 +29,12 @@
     "social"
   ],
   "prefer_related_applications": false,
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://prophetemmanuels.github.io/jcrgm-app/manifest.webmanifest"
+    }
+  ],
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

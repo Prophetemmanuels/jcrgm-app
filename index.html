@@ -5813,19 +5813,22 @@ document.addEventListener("visibilitychange", function(){ if(!document.hidden) u
 </script>
 
 <!-- ================================================================
-     UNIVERSAL AUTO-INSTALLER — works on every phone, tablet & computer
-     • Android/Chrome/Edge: native one-tap install prompt
+     CROSS-DEVICE INSTALL ASSISTANT
+     • Opens JCRGM's install sheet shortly after the link loads
+     • Android/Chrome/Edge: native install after the visitor confirms
      • iPhone/iPad: guided Share -> Add to Home Screen
-     • Desktop: one-click app window + Start menu / Dock icon
-     • Shows a friendly offer, remembers "later", auto-updates the app
+     • Desktop: native app install, with pin/shortcut options where offered
+     • Browsers never permit a website to install silently
      ================================================================ -->
 <script src="install.js"
         data-app-name="JCRGM"
         data-full-name="Jesus Christ Redeems Global Ministries"
         data-tagline="Church services, giving, transport desk and ministry tools — one tap, every time."
         data-auto="1"
-        data-delay="12000"
-        data-snooze="14"
+        data-auto-open="1"
+        data-delay="900"
+        data-snooze="1"
+        data-wait-for="none"
         defer></script>
 <script>
 /* App shortcuts — long-press the installed icon for quick actions */

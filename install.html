@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Install JCRGM | Jesus Christ Redeems Global Ministries</title>
-<meta name="description" content="Install the JCRGM app on your phone, tablet or computer in one tap — free, no app store needed.">
+<meta name="description" content="Install the JCRGM app on your phone, tablet or computer with browser-guided steps — free, no app store needed.">
 <meta name="theme-color" content="#101d44">
 
 <link rel="manifest" href="manifest.webmanifest">
@@ -88,13 +88,13 @@
   <img class="logo" src="assets/icons/icon-512.png" alt="JCRGM logo" onerror="this.src='assets/icons/icon-192.png'">
 
   <h1>Jesus Christ Redeems<br><span class="gold">Global Ministries</span></h1>
-  <p class="sub">Install the official app on this device — one tap, no app store, completely free.</p>
+  <p class="sub">Add the official app to this device with guided browser steps — no app store and completely free.</p>
 
   <div class="center"><span class="pill" id="statusPill"><span class="dot"></span><span id="pillText">Ready to install</span></span></div>
 
   <button class="cta" id="mainBtn">
     📲 Install JCRGM on this device
-    <small id="mainHint">Takes about 5 seconds</small>
+    <small id="mainHint">Your browser will ask you to confirm</small>
   </button>
 
   <button class="ghost" id="shareBtn">
@@ -105,9 +105,9 @@
   <div class="card">
     <h2>Pick your device</h2>
     <div class="dev"><span class="em">📱</span><div><b>iPhone / iPad</b><span class="small">Safari → Share → Add to Home Screen</span></div></div>
-    <div class="dev"><span class="em">🤖</span><div><b>Android phone or tablet</b><span class="small">Chrome / Edge / Samsung → ⋮ menu → Install app</span></div></div>
-    <div class="dev"><span class="em">💻</span><div><b>Windows, Mac, Linux</b><span class="small">Chrome or Edge → install icon in the address bar</span></div></div>
-    <div class="dev"><span class="em">📺</span><div><b>Chromebook / Android TV</b><span class="small">Chrome → Install app (works with a remote too)</span></div></div>
+    <div class="dev"><span class="em">🤖</span><div><b>Android phone or tablet</b><span class="small">Chrome / Edge / Samsung → Install app; confirm when asked</span></div></div>
+    <div class="dev"><span class="em">💻</span><div><b>Windows, Mac, Linux</b><span class="small">Use a supported browser’s install command, then pin or add a shortcut if offered</span></div></div>
+    <div class="dev"><span class="em">📺</span><div><b>Chromebook / supported Android device</b><span class="small">Chrome → Install app; availability depends on the device</span></div></div>
   </div>
 
   <div class="card hidden" id="stepsCard">
@@ -115,8 +115,8 @@
     <ol class="steps" id="stepsList"></ol>
   </div>
 
-  <p class="note">Once installed, the icon sits on your home screen like any other app. It opens full-screen,
-    starts faster, and keeps the pages you've visited available when your data runs out.</p>
+  <p class="note">After you confirm the browser or device steps, JCRGM appears in your app list. Phones may also
+    place it on the Home Screen; on computers you can pin it or create a desktop shortcut when that option is available.</p>
 
   <a class="back" href="index.html">← Back to the JCRGM site</a>
 </div>
@@ -149,17 +149,17 @@
     if (P.android) return [
       'Tap the <b>⋮</b> menu in the top-right corner.',
       'Tap <b>Install app</b> (or <b>Add to Home screen</b>).',
-      'Confirm — the icon lands on your Home Screen and app drawer.'
+      'Confirm — JCRGM appears in your app list; many Android launchers also add a Home Screen icon.'
     ];
     if (P.firefox) return [
       'Open this page in <b>Chrome</b> or <b>Edge</b> on this computer.',
       'Click the install icon in the address bar.',
-      'The app opens in its own window and is added to your apps list.'
+      'The app opens in its own window and is added to your app list; pin it or create a shortcut if your OS offers that option.'
     ];
     return [
       'Click the <b>install</b> icon in the address bar (a ⊕ or small screen icon).',
       'Click <b>Install</b>.',
-      'The app opens in its own window — pin it to your taskbar or Dock.'
+      'The app opens in its own window. Pin it or create a desktop shortcut if your browser or OS offers that option.'
     ];
   }
 
@@ -182,10 +182,10 @@
         return;
       }
       if (JCRGMInstall.canPrompt()) {
-        pillText.textContent = 'One-tap install ready';
-        mainHint.textContent = 'Your browser supports automatic install';
+        pillText.textContent = 'Install prompt ready';
+        mainHint.textContent = 'Tap once, then confirm in your browser';
       } else if (P.ios) {
-        pillText.textContent = 'Two taps on iPhone';
+        pillText.textContent = 'Guided iPhone install';
         mainHint.textContent = 'We’ll show you exactly where to tap';
       } else if (P.inApp) {
         pillText.textContent = 'Open in a real browser';

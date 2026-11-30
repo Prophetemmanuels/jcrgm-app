@@ -1,13 +1,17 @@
 /* ==========================================================================
-   JCRGM UNIVERSAL AUTO-INSTALLER  v1.0
+   JCRGM INSTALL ASSISTANT  v2.0
    --------------------------------------------------------------------------
-   One file that makes the site installable on ANY device:
+   Offers the best installation path allowed by each browser:
 
-     • Android (Chrome, Edge, Samsung, Opera, Brave)  -> one-tap install
-     • iPhone / iPad / iPod (Safari + Chrome/Firefox) -> guided 2-tap install
-     • Windows / macOS / Linux / ChromeOS             -> one-click desktop app
-     • Already installed                              -> silently does nothing
-     • In-app browsers (WhatsApp, Facebook, IG, …)     -> escapes to real browser
+     • Android (Chrome, Edge, Samsung, Opera, Brave)  -> native install button
+     • iPhone / iPad                                  -> guided Add to Home Screen
+     • Windows / macOS / Linux / ChromeOS             -> native desktop-app button
+     • Already running as an installed app            -> silently does nothing
+     • In-app browsers (WhatsApp, Facebook, IG, …)     -> open-in-browser guidance
+
+   Browsers intentionally require a person to confirm installation. This file
+   may open JCRGM's own install sheet automatically, but it never bypasses the
+   browser/OS confirmation or silently creates an icon.
 
    It also registers the service worker, shows "new version available",
    and exposes a small API:
@@ -23,8 +27,9 @@
        <script src="install.js"
                data-app-name="JCRGM"
                data-auto="1"          auto-offer install (1/0)
-               data-delay="12000"     ms before the first offer
-               data-snooze="14">      days before asking again
+               data-auto-open="1"     open the full sheet instead of a banner
+               data-delay="900"       ms before the first offer (0 is valid)
+               data-snooze="1">       days after a visitor chooses "Not now"
    ========================================================================== */
 (function () {
   'use strict';
@@ -46,6 +51,11 @@
     return (v === null || v === '') ? dflt : v;
   }
 
+  function numberAttr(name, dflt) {
+    var n = Number(attr(name, String(dflt)));
+    return isFinite(n) && n >= 0 ? n : dflt;
+  }
+
   var CFG = {
     appName:     attr('app-name', 'JCRGM'),
     fullName:    attr('full-name', 'Jesus Christ Redeems Global Ministries'),
@@ -56,8 +66,9 @@
     manifest:    BASE + 'manifest.webmanifest',
     sw:          BASE + 'service-worker.js',
     auto:        attr('auto', '1') === '1',
-    delay:       parseInt(attr('delay', '12000'), 10) || 12000,
-    snoozeDays:  parseInt(attr('snooze', '14'), 10) || 14,
+    autoOpen:    attr('auto-open', '0') === '1',
+    delay:       numberAttr('delay', 12000),
+    snoozeDays:  numberAttr('snooze', 14),
     waitFor:     attr('wait-for', '#welcomeGate'),
     debug:       attr('debug', '0') === '1'
   };
@@ -119,7 +130,12 @@
       safari: browser === 'safari' && ios,
       chromeIOS: ios && browser === 'chrome',
       firefoxIOS: ios && browser === 'firefox',
-      edgeIOS: ios && browser === 'edge'
+      edgeIOS: ios && browser === 'edge',
+      chrome: browser === 'chrome',
+      edge: browser === 'edge',
+      firefox: browser === 'firefox',
+      opera: browser === 'opera',
+      samsung: browser === 'samsung'
     };
   })();
 
@@ -135,9 +151,16 @@
     return false;
   }
 
+  /* A browser cannot always inspect OS-level app lists. Keep a short-lived
+     success hint, then verify it where getInstalledRelatedApps is available. */
+  function hasRecentInstallHint() {
+    var at = parseInt(read(KEY.installed) || '0', 10);
+    return at > 1000000000000 && (Date.now() - at) < 7 * 864e5;
+  }
+
   /* --------------------------------------------------------------- runtime */
   var deferredPrompt = null;
-  var installed = isStandalone() || read(KEY.installed) === '1';
+  var installed = isStandalone() || hasRecentInstallHint();
   var host = null, shadow = null, sheetOpen = false, bannerVisible = false;
   var lastFocus = null, mounted = false, updateReady = false, swReg = null;
 
@@ -202,8 +225,11 @@
     '  .sheet .grab{display:none}',
     '}',
     '.grab{width:42px;height:4px;border-radius:99px;background:#dbe3ef;margin:6px auto 12px}',
+    '.sheet-close{position:absolute;right:12px;top:10px;width:34px;height:34px;border:0;',
+    '  border-radius:50%;cursor:pointer;background:#eef2f7;color:#475569;font:700 21px/32px Arial,sans-serif}',
+    '.sheet-close:active{background:#dbe3ef}',
 
-    '.hero{display:flex;gap:14px;align-items:center;padding:2px 0 4px}',
+    '.hero{display:flex;gap:14px;align-items:center;padding:2px 38px 4px 0}',
     '.hero img{width:60px;height:60px;border-radius:16px;flex:0 0 auto;',
     '  box-shadow:0 8px 20px rgba(16,29,68,.22)}',
     '.hero .h1{font-weight:800;font-size:17px;letter-spacing:-.01em;color:' + NAVY + ';line-height:1.25}',
@@ -326,12 +352,12 @@
       return {
         tone: 'info',
         icon: '🤖',
-        status: 'Android installs in one tap when Chrome offers it — if not, the menu does the same job.',
+        status: 'Android can install with the button below when the browser offers it. Otherwise use the browser menu steps.',
         cta: null,
         steps: [
           menu + '.',
           'Tap <b>Install app</b> — on older phones it says <b>Add to Home screen</b> ' + GLYPHS.plus + '.',
-          'Confirm <b>Install</b>. The ' + CFG.appName + ' icon appears on your Home Screen and in your app drawer, and opens full-screen without the browser bars.'
+          'Confirm <b>Install</b>. The ' + CFG.appName + ' app appears in your app list; most Android launchers also place its icon on the Home Screen.'
         ]
       };
     }
@@ -343,16 +369,16 @@
     if (P.browser === 'firefox') {
       return {
         tone: 'warn', icon: '🦊',
-        status: 'Firefox doesn’t install web apps on desktop — but Chrome, Edge or Safari on this same computer will do it in one click.',
+        status: 'Firefox does not currently offer desktop PWA installation. Open this same link in Chrome, Edge or a supported Safari version.',
         cta: null,
-        steps: ['Open this page in <b>Chrome</b>, <b>Edge</b> or <b>Safari</b>.', 'Then click the install icon in the address bar.', 'The ' + CFG.appName + ' app opens in its own window and appears in your Start menu / Dock / Applications.']
+        steps: ['Open this page in <b>Chrome</b>, <b>Edge</b> or a supported <b>Safari</b> version.', 'Then click the install icon in the address bar or use the browser menu.', 'The ' + CFG.appName + ' app opens in its own window and appears in the computer’s app list. You can then pin it or create a desktop shortcut if the OS offers that option.']
       };
     }
     return {
       tone: 'info', icon: '💻',
-      status: 'Install ' + CFG.appName + ' as a desktop app — it gets its own window, its own icon and starts instantly.',
+      status: 'Install ' + CFG.appName + ' as a desktop app — it gets its own window and an entry in your computer’s app list.',
       cta: null,
-      steps: [desk, 'Click <b>Install</b>.', 'The app opens in its own window. Pin it to your taskbar, Dock or Start menu like any other program.']
+      steps: [desk, 'Click <b>Install</b>.', 'The app opens in its own window. Your browser or OS may also let you pin it to the taskbar or Dock, or create a desktop shortcut.']
     };
   }
 
@@ -371,7 +397,7 @@
     parts.push('<div class="banner" role="region" aria-label="Install ' + CFG.appName + '">');
     parts.push('<div class="row"><img class="ico" src="' + CFG.icon + '" alt="">');
     parts.push('<div class="txt"><div class="t1">Install ' + CFG.appName + ' on this device</div>');
-    parts.push('<div class="t2">' + (P.ios ? 'Two taps — icon goes straight to your Home Screen.' : P.inApp ? 'Needs a real browser — we’ll show you how.' : 'Opens full-screen, right from your home screen.') + '</div></div>');
+    parts.push('<div class="t2">' + (P.ios ? 'Follow Apple’s Share → Add to Home Screen steps.' : P.inApp ? 'Needs a real browser — we’ll show you how.' : P.android ? 'Confirm once, then open it from your app list.' : 'Confirm once, then open it from your computer’s app list.') + '</div></div>');
     parts.push('<button class="x" data-act="snooze" aria-label="Not now">✕</button></div>');
     parts.push('<div class="acts"><button class="b1" data-act="open">Install now</button>');
     parts.push('<button class="b2" data-act="snooze">Later</button></div></div>');
@@ -383,6 +409,7 @@
     parts.push('<div class="scrim" data-act="close"></div>');
     parts.push('<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="jci-title">');
     parts.push('<div class="grab"></div>');
+    parts.push('<button class="sheet-close" data-act="' + (installed ? 'close' : 'snooze') + '" aria-label="' + (installed ? 'Close' : 'Not now') + '">×</button>');
 
     if (installed) {
       parts.push('<div class="done"><div class="tick">✓</div><h3>' + CFG.appName + ' is installed</h3>');
@@ -409,6 +436,10 @@
         parts.push('</ol>');
       }
 
+      if (P.ios) {
+        parts.push('<button class="cta alt" data-act="manualdone">I added JCRGM to my Home Screen</button>');
+      }
+
       parts.push('<div class="row2">');
       parts.push('<button data-act="share">📤 Invite someone</button>');
       parts.push('<button data-act="copy">🔗 Copy link</button>');
@@ -422,7 +453,8 @@
       parts.push('<div>🔒 <b>No app store, no fees, no permissions</b> — it is this same website, packaged as an app.</div>');
       parts.push('</div></details>');
 
-      parts.push('<p class="fine">Installing adds a shortcut on this device only. Your details and forms stay in this browser.</p>');
+      parts.push('<p class="fine">Your browser or device always asks you to confirm before adding the app. Your details and forms stay in this browser.</p>');
+      parts.push('<button class="quiet" data-act="snooze">Not now — remind me later</button>');
       parts.push('<button class="quiet" data-act="never">Don’t show this again</button>');
     }
 
@@ -523,7 +555,7 @@
   /* Don't offer install over a full-screen welcome screen / splash.
      Treats the configured element as blocking while it is visible. */
   function gateBlocking() {
-    if (!CFG.waitFor) return false;
+    if (!CFG.waitFor || CFG.waitFor === 'none' || CFG.waitFor === '0') return false;
     var el = null;
     try { el = document.querySelector(CFG.waitFor); } catch (e) { return false; }
     if (!el) return false;
@@ -576,7 +608,7 @@
 
   function markInstalled() {
     installed = true;
-    store(KEY.installed, '1');
+    store(KEY.installed, String(Date.now()));
     try { showBanner(false); showLauncher(false); } catch (e) {}
     syncExternalButtons();
   }
@@ -624,8 +656,6 @@
     if (P.android) {
       target = 'intent://' + hostPart + '#Intent;scheme=https;package=com.android.chrome;' +
                'S.browser_fallback_url=' + encodeURIComponent(here) + ';end';
-    } else if (P.ios) {
-      target = 'x-web-search://';
     }
     if (target) {
       try { window.location.href = target; } catch (e) {}
@@ -683,6 +713,10 @@
       case 'open':   openSheet(); break;
       case 'close':  closeSheet(); break;
       case 'install': doInstall(); break;
+      case 'manualdone':
+        markInstalled();
+        render();
+        break;
       case 'escape': escapeInApp(); break;
       case 'copy':   copyLink(); break;
       case 'share':  shareApp(); break;
@@ -709,9 +743,9 @@
     if (!shadow) return;
     shadow.addEventListener('click', function (e) {
       var el = e.target;
-      while (el && el !== shadow && !el.getAttribute) el = el.parentNode;
+      while (el && el !== shadow && !(el.getAttribute && el.getAttribute('data-act'))) el = el.parentNode;
       if (!el || el === shadow) return;
-      var act = el.getAttribute && el.getAttribute('data-act');
+      var act = el.getAttribute('data-act');
       if (act) { e.preventDefault(); e.stopPropagation(); onAction(act, e); }
     }, false);
 
@@ -726,9 +760,12 @@
     if (!CFG.auto || installed || neverAsk() || snoozed() || sheetOpen) return;
     mount();
     if (!mounted) return;
-    // wait until the welcome screen is gone before interrupting
+    // Respect an optional welcome screen, unless the page config chooses "none".
     whenGateClear(function () {
-      if (!installed && !snoozed() && !sheetOpen) showBanner(true);
+      if (!installed && !snoozed() && !sheetOpen) {
+        if (CFG.autoOpen) openSheet();
+        else showBanner(true);
+      }
     });
   }
 
@@ -742,10 +779,35 @@
   }
 
   /* --------------------------------------------------------------- boot */
+  function verifyRelatedInstall() {
+    if (!navigator.getInstalledRelatedApps) return;
+    try {
+      navigator.getInstalledRelatedApps().then(function (apps) {
+        var found = false;
+        for (var i = 0; i < apps.length; i++) {
+          if (apps[i] && apps[i].platform === 'webapp') { found = true; break; }
+        }
+        if (found) {
+          markInstalled();
+          if (sheetOpen) closeSheet();
+          render();
+        } else if (installed && !isStandalone()) {
+          // The OS check is stronger than our short-lived local success hint.
+          installed = false;
+          drop(KEY.installed);
+          render();
+          syncExternalButtons();
+          scheduleAutoOffer();
+        }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   function boot() {
     mount();
     bind();
     syncExternalButtons();
+    verifyRelatedInstall();
     if (installed) { showBanner(false); showLauncher(false); return; }
     scheduleAutoOffer();
     if (read(KEY.seenSheet) === '1') showLauncher(true);   // returning visitor: keep a way in
@@ -756,10 +818,15 @@
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredPrompt = e;
+    // This event means the browser currently considers the app installable,
+    // so discard any stale success hint left after an uninstall.
+    installed = false;
+    drop(KEY.installed);
     try { if (mounted) render(); } catch (err) {}
+    syncExternalButtons();
     showLauncher(true);
-    if (!installed && CFG.auto && !neverAsk() && !snoozed() && !sheetOpen) {
-      setTimeout(function () { if (!sheetOpen) showBanner(true); }, 1400);
+    if (CFG.auto && !neverAsk() && !snoozed() && !sheetOpen) {
+      setTimeout(function () { if (!sheetOpen) autoOffer(); }, 250);
     }
   });
 

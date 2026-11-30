@@ -9,7 +9,7 @@
    ============================================================ */
 'use strict';
 
-const CACHE_VERSION = 'jcrgm-v1.1.0';
+const CACHE_VERSION = 'jcrgm-v2.0.0';
 const RUNTIME = CACHE_VERSION + '-runtime';
 
 const SHELL = [
@@ -80,7 +80,9 @@ self.addEventListener('fetch', (event) => {
       try {
         const fresh = await fetch(req);
         const cache = await caches.open(CACHE_VERSION);
-        cache.put('./index.html', fresh.clone()).catch(() => {});
+        // Cache the page under its own URL. Caching every navigation as
+        // index.html would make the wrong page appear after an offline visit.
+        cache.put(req, fresh.clone()).catch(() => {});
         return fresh;
       } catch (e) {
         const cache = await caches.open(CACHE_VERSION);
