@@ -988,7 +988,16 @@ async function copyMonthlyTheme(){
             </div>
 
 
-            <!-- SEARCH -->
+            <!-- AWARDS TO BE PRESENTED -->
+<button
+onclick="openAwardsModal()"
+id="btnAwardsToBePresented"
+title="Church Workers Appreciation and Awards Ceremony — Thanksgiving and Appreciation Sunday, the last Sunday of the year"
+class="inline-flex items-center gap-2 px-4 py-2 rounded-xl gold-gradient text-brand-navy text-sm font-bold shadow hover:scale-[1.02] transition self-start">
+<i data-lucide="award" class="w-4 h-4"></i>
+Awards to Be Presented
+</button>
+<!-- SEARCH -->
 
             <div class="relative flex-grow md:max-w-md">
 
@@ -1723,6 +1732,112 @@ async function copyMonthlyTheme(){
 
     </div>
 
+
+    <!-- =========================================================
+         AWARDS TO BE PRESENTED — PORTAL
+         Thanksgiving and Appreciation Sunday · ALWAYS the
+         last Sunday of the year. The content is rendered by
+         renderAwardsModal() from that rule, never hard-coded.
+    ========================================================== -->
+
+    <div
+        id="awardsModal"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-xl hidden opacity-0 transition-opacity duration-300 overflow-y-auto">
+
+        <div class="premium-gradient border border-brand-gold/40 rounded-3xl p-6 md:p-8 max-w-5xl w-full shadow-2xl relative my-8 overflow-hidden">
+
+            <div class="absolute -top-20 -left-20 w-48 h-48 bg-brand-gold/10 rounded-full blur-3xl"></div>
+
+            <div class="absolute -bottom-20 -right-20 w-48 h-48 bg-sky-500/10 rounded-full blur-3xl"></div>
+
+            <!-- HEADER -->
+
+            <div class="flex items-center justify-between border-b border-slate-800 pb-5 mb-6 relative z-10">
+
+                <div class="flex items-center gap-4">
+
+                    <div class="w-14 h-14 bg-brand-gold/15 rounded-2xl flex items-center justify-center text-brand-gold border border-brand-gold/20">
+
+                        <i data-lucide="award" class="w-7 h-7"></i>
+
+                    </div>
+
+                    <div>
+
+                        <p class="text-[10px] text-brand-gold font-bold uppercase tracking-[0.25em] mb-1">
+                            Thanksgiving and Appreciation Sunday
+                        </p>
+
+                        <h4 class="text-2xl md:text-3xl font-bold text-white font-serif">
+                            Awards to Be Presented
+                        </h4>
+
+                        <p id="awardsModalDate" class="text-xs text-slate-400 mt-1">
+                            Last Sunday of the year
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <button
+                    onclick="closeAwardsModal()"
+                    aria-label="Close"
+                    class="p-2 hover:bg-white/5 rounded-full text-slate-400 hover:text-white transition">
+
+                    <i data-lucide="x" class="w-6 h-6"></i>
+
+                </button>
+
+            </div>
+
+            <!-- THEME -->
+
+            <div class="relative overflow-hidden rounded-2xl border border-brand-gold/25 bg-brand-gold/5 p-5 mb-6 text-center relative z-10">
+
+                <p class="font-serif italic text-xl md:text-2xl text-white leading-snug">
+                    “Honouring Faithful Servants, Empowering Greater Works”
+                </p>
+
+                <p class="text-xs text-brand-gold mt-2 italic">
+                    “Well done, thou good and faithful servant.” — Matthew 25:21 (KJV)
+                </p>
+
+            </div>
+
+            <!-- FACTS (rendered) -->
+
+            <div id="awardsModalFacts" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 relative z-10"></div>
+
+            <!-- INTRO (rendered) -->
+
+            <p id="awardsModalIntro" class="text-sm text-slate-300 leading-relaxed mb-6 relative z-10"></p>
+
+            <!-- AWARDS (rendered) -->
+
+            <div id="awardsModalList" class="space-y-6 relative z-10"></div>
+
+            <!-- FOOTER -->
+
+            <div class="mt-8 pt-5 border-t border-slate-800 flex flex-col md:flex-row items-center justify-between gap-4 relative z-10">
+
+                <p class="text-xs text-slate-400 italic">
+                    Jesus Christ Redeems Global Ministries · Empowered for Greater Works.
+                </p>
+
+                <button
+                    onclick="closeAwardsModal()"
+                    class="px-6 py-2.5 gold-gradient text-brand-navy text-sm font-bold rounded-xl shadow hover:scale-[1.02] transition">
+
+                    Close
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
 
     <!-- =========================================================
          JAVASCRIPT ENGINE
@@ -2792,6 +2907,30 @@ async function copyMonthlyTheme(){
                 eventSeries:
                     "Thanksgiving and Appreciation Sunday",
 
+                season:
+                    null,
+
+                seasonLabel:
+                    "Last Sunday of the year",
+
+                eventKind:
+                    "awards",
+
+                portalBadge:
+                    "THANKSGIVING AND APPRECIATION SUNDAY",
+
+                portalTitle:
+                    "Church Workers Appreciation and Awards Ceremony",
+
+                portalTagline:
+                    "Thanksgiving and Appreciation Sunday",
+
+                portalLead:
+                    "Church Workers Appreciation and Awards Ceremony \u2022 Last Sunday of the year",
+
+                calendarMark:
+                    "AWARDS",
+
                 time:
                     APPRECIATION_SUNDAY_TIME,
 
@@ -2799,7 +2938,7 @@ async function copyMonthlyTheme(){
                     "JCRGM CHURCH",
 
                 type:
-                    "church",
+                    "special",
 
                 description:
                     "Church Workers Appreciation and Awards Ceremony • Last Sunday of the year • Honouring Faithful Servants, Empowering Greater Works"
@@ -4181,7 +4320,9 @@ async function copyMonthlyTheme(){
             .filter(
                 event =>
                     event.type ===
-                    "special"
+                    "special" &&
+                    event.eventKind !==
+                    "awards"
             )
             .sort(
                 (a, b) =>
@@ -4390,6 +4531,25 @@ async function copyMonthlyTheme(){
         function openTheologicalModal(
             eventData = null
         ) {
+
+            /*
+             * THANKSGIVING AND APPRECIATION SUNDAY
+             * opens its own portal (the awards to be
+             * presented), not the night modal.
+             */
+
+            if (
+                eventData &&
+                eventData.eventKind ===
+                "awards"
+            ) {
+
+                openAwardsModal(
+                    eventData.churchDate
+                );
+
+                return;
+            }
 
             const modal =
                 document.getElementById(
@@ -4634,6 +4794,347 @@ async function copyMonthlyTheme(){
             );
         }
 
+
+        /* =========================================================
+           AWARDS TO BE PRESENTED — PORTAL
+           (Thanksgiving and Appreciation Sunday)
+        ========================================================== */
+
+        /*
+         * The ceremony is ALWAYS the last Sunday of the
+         * year (getLastSundayOfYear). The portal renders
+         * its date from that rule for whichever year is
+         * opened — nothing is hard-coded here.
+         */
+
+        const AWARDS_PORTAL = {
+            ceremony: "Church Workers Appreciation and Awards Ceremony",
+            occasion: "Thanksgiving and Appreciation Sunday",
+            time: APPRECIATION_SUNDAY_TIME,
+            venue: "JCRGM CHURCH",
+            presenter: "The Presiding Bishop, Bishop Emmanuel Sakala",
+            intro: "The following awards will be presented at the Church Workers Appreciation and Awards Ceremony, in the order of presentation. Every award is conferred on documented evidence of faithful service — evaluated by the Awards Committee against the Word of God and a published 100-mark rubric, and approved by the Presiding Bishop — never on popularity, personal relationships or public visibility.",
+            groups: [
+                {
+                    name: "Long Service Awards",
+                    note: "Presented first, in ascending order of years served",
+                    items: [
+                        { code: "D4", title: "Long Service Award", tag: "All qualifying workers",
+                          text: "5 years (Bronze), 10 years (Silver), 15 years (Gold), 20 years and above (Platinum) — each with a lapel pin and certificate. The church remains standing in their honour." }
+                    ]
+                },
+                {
+                    name: "Leadership and Departmental Awards",
+                    items: [
+                        { code: "D5", title: "Outstanding Department of the Year", tag: "Minimum 80/100",
+                          text: "The department that most exemplified teamwork, excellence, faithfulness and impact during the award year." },
+                        { code: "D1", title: "Outstanding Departmental Leader", tag: "Minimum 80/100",
+                          text: "A head of department who leads with vision, diligence, pastoral care and fruitfulness." }
+                    ]
+                },
+                {
+                    name: "Character Awards",
+                    note: "Faithfulness, humility and promise",
+                    items: [
+                        { code: "C1", title: "Most Faithful Worker", tag: "Minimum 75/100",
+                          text: "Exemplary reliability in the small, repeated duties of ministry — “faithful over a few things” (Matthew 25:21)." },
+                        { code: "C3", title: "Most Humble Servant", tag: "Minimum 75/100",
+                          text: "Genuine humility — no self-promotion, quick to honour others, teachable and content to serve unseen." },
+                        { code: "C7", title: "Rising Star — New Worker of the Year", tag: "Minimum 70/100",
+                          text: "A worker who joined within the last two years and has already distinguished himself or herself by commitment and promise." }
+                    ]
+                },
+                {
+                    name: "Departmental and Ministry Awards",
+                    note: "One outstanding worker per department or ministry",
+                    items: [
+                        { code: "B1", title: "Outstanding Usher", tag: "Minimum 70/100",
+                          text: "Excellence in ushering — order, warmth, reverence and care for every worshipper from the gate to the seat." },
+                        { code: "B2", title: "Outstanding Praise and Worship Minister", tag: "Minimum 70/100",
+                          text: "A worship leader, vocalist, instrumentalist or choir member who leads the congregation into God's presence with skill, preparation and a lifestyle of worship." },
+                        { code: "B3", title: "Outstanding Intercessor", tag: "Minimum 70/100",
+                          text: "A prayer warrior who labours in intercession for the church, the pastor, the members and the nation." },
+                        { code: "B4", title: "Outstanding Evangelist or Soul-Winner", tag: "Minimum 70/100",
+                          text: "A demonstrable passion and record for winning the lost and nurturing new converts to maturity." },
+                        { code: "B6", title: "Outstanding Media and Technical Worker", tag: "Minimum 70/100",
+                          text: "Excellence in sound, projection, photography, videography, livestream and broadcast — extending the ministry's voice with quality and integrity." },
+                        { code: "B7", title: "Outstanding Youth Worker", tag: "Minimum 70/100",
+                          text: "A leader or worker who disciples young people with passion, creativity and integrity." },
+                        { code: "B8", title: "Outstanding Children's Ministry Worker", tag: "Minimum 70/100",
+                          text: "A teacher or helper who lovingly and faithfully nurtures children in the knowledge and love of the Lord Jesus Christ." },
+                        { code: "B9", title: "Outstanding Hospitality Worker", tag: "Minimum 70/100",
+                          text: "Excellence in welcoming, hosting and caring for guests and members — the love of Christ from the gate." }
+                    ]
+                },
+                {
+                    name: "Premier Awards",
+                    note: "The highest honours of the programme — the church stands",
+                    items: [
+                        { code: "A5", title: "Servant's Heart Award", tag: "Minimum 80/100",
+                          text: "The heart of a servant — readiness to do whatever is needed, however humble, without seeking position or recognition (Mark 10:45; Philippians 2:3–7)." },
+                        { code: "A1", title: "Outstanding Church Worker of the Year", tag: "Minimum 85/100",
+                          text: "The programme's highest honour: the worker whose service most completely embodies faithfulness, godly character, excellence and measurable impact — a living illustration of “Well done, thou good and faithful servant.”" }
+                    ]
+                },
+                {
+                    name: "Pastor's Appreciation Award",
+                    note: "Presented after the Pastor's Appreciation Message",
+                    items: [
+                        { code: "A4", title: "Pastor's Appreciation Award", tag: "Honorary",
+                          text: "The church's reciprocal act of love: workers and congregation honour the Presiding Bishop for sacrificial leadership, sound teaching and faithful care of souls, together with the love gift." }
+                    ]
+                }
+            ],
+            conditional: [
+                { code: "A3", title: "Lifetime Service Award", condition: "only if a worker qualifies with 20 or more verified years of service." },
+                { code: "B10", title: "Outstanding Church Administrator", condition: "if the office function is carried out by a recognised worker." },
+                { code: "B11", title: "Outstanding Maintenance Worker", condition: "if facilities and maintenance are carried out by recognised workers." },
+                { code: "A6", title: "Special Recognition Award", condition: "at the Presiding Bishop's discretion, for a singular contribution." }
+            ],
+            everyWorker: "Before any individual award, every department is recognised by name. After the ceremony every worker receives a Certificate of Appreciation — no servant of God leaves empty-handed."
+        };
+
+        function getNextAwardsSunday() {
+
+            const now =
+                getZambiaNow();
+
+            const today =
+                new Date(
+                    now.getFullYear(),
+                    now.getMonth(),
+                    now.getDate()
+                );
+
+            let date =
+                getLastSundayOfYear(
+                    now.getFullYear()
+                );
+
+            if (
+                date < today
+            ) {
+
+                date =
+                    getLastSundayOfYear(
+                        now.getFullYear() + 1
+                    );
+            }
+
+            return date;
+        }
+
+        function awardsWeekday(
+            date
+        ) {
+
+            return date.toLocaleDateString(
+                "en-GB",
+                {
+                    weekday:
+                        "long"
+                }
+            );
+        }
+
+        function shortDayMonth(
+            date
+        ) {
+
+            return date.toLocaleDateString(
+                "en-GB",
+                {
+                    day:
+                        "numeric",
+                    month:
+                        "short"
+                }
+            ).toUpperCase();
+        }
+
+        function renderAwardsModal(
+            date
+        ) {
+
+            const dateText =
+                `${awardsWeekday(date)}, ${formatFullDateOrdinal(date)}`;
+
+            document.getElementById(
+                "awardsModalDate"
+            ).innerText =
+                `${dateText} \u2022 Last Sunday of the year`;
+
+            const facts = [
+                [
+                    "Ceremony",
+                    AWARDS_PORTAL.ceremony
+                ],
+                [
+                    "Date",
+                    dateText
+                ],
+                [
+                    "Time",
+                    AWARDS_PORTAL.time
+                ],
+                [
+                    "Venue",
+                    AWARDS_PORTAL.venue
+                ]
+            ];
+
+            document.getElementById(
+                "awardsModalFacts"
+            ).innerHTML =
+                facts.map(
+                    ([label, value]) => `
+                        <div class="rounded-xl border border-slate-800 bg-brand-slate/40 px-4 py-3">
+                            <p class="text-[9px] uppercase tracking-[0.2em] text-brand-gold font-bold">
+                                ${label}
+                            </p>
+                            <p class="text-sm text-white font-semibold mt-1">
+                                ${value}
+                            </p>
+                        </div>
+                    `
+                ).join("");
+
+            document.getElementById(
+                "awardsModalIntro"
+            ).innerText =
+                AWARDS_PORTAL.intro;
+
+            let n = 0;
+
+            const groupsHtml =
+                AWARDS_PORTAL.groups.map(
+                    group => `
+                        <div>
+                            <p class="text-[10px] text-brand-gold font-bold uppercase tracking-[0.25em]">
+                                ${group.name}
+                            </p>
+                            ${
+                                group.note
+                                    ? `<p class="text-xs text-slate-400 italic mt-0.5">${group.note}</p>`
+                                    : ""
+                            }
+                            <div class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                                ${
+                                    group.items.map(
+                                        item => {
+                                            n += 1;
+                                            return `
+                                                <div class="flex gap-3 rounded-xl border border-slate-800 bg-brand-slate/30 p-3">
+                                                    <div class="w-8 h-8 shrink-0 rounded-lg gold-gradient text-brand-navy text-sm font-extrabold flex items-center justify-center">
+                                                        ${n}
+                                                    </div>
+                                                    <div>
+                                                        <p class="text-sm font-bold text-white leading-snug">
+                                                            ${item.title}
+                                                        </p>
+                                                        <p class="text-[10px] text-slate-400 uppercase tracking-wider mt-0.5">
+                                                            ${item.code} \u00b7 ${item.tag}
+                                                        </p>
+                                                        <p class="text-xs text-slate-300 leading-relaxed mt-1.5">
+                                                            ${item.text}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        }
+                                    ).join("")
+                                }
+                            </div>
+                        </div>
+                    `
+                ).join("");
+
+            const closingHtml = `
+                <div class="rounded-xl border border-slate-800 bg-brand-slate/20 p-4">
+                    <p class="text-[10px] text-brand-gold font-bold uppercase tracking-[0.25em] mb-3">
+                        <i data-lucide="info" class="w-3 h-3 inline"></i>
+                        Presented only where a candidate qualifies
+                    </p>
+                    <ul class="space-y-2">
+                        ${
+                            AWARDS_PORTAL.conditional.map(
+                                c => `
+                                    <li class="text-xs text-slate-300 leading-relaxed">
+                                        <span class="text-brand-gold font-bold">${c.code}</span>
+                                        <span class="text-white font-semibold">${c.title}</span>
+                                        \u2014 ${c.condition}
+                                    </li>
+                                `
+                            ).join("")
+                        }
+                    </ul>
+                </div>
+                <p class="text-xs text-slate-400 italic leading-relaxed">
+                    ${AWARDS_PORTAL.everyWorker}
+                    All awards are presented by ${AWARDS_PORTAL.presenter}, assisted by the Chairperson of the Awards Committee.
+                </p>
+            `;
+
+            document.getElementById(
+                "awardsModalList"
+            ).innerHTML =
+                groupsHtml + closingHtml;
+
+            safeIcons();
+        }
+
+        function openAwardsModal(
+            date = null
+        ) {
+
+            renderAwardsModal(
+                date instanceof Date
+                    ? date
+                    : getNextAwardsSunday()
+            );
+
+            const modal =
+                document.getElementById(
+                    "awardsModal"
+                );
+
+            modal.classList.remove(
+                "hidden"
+            );
+
+            modal.scrollTop =
+                0;
+
+            setTimeout(
+                () => {
+                    modal.classList.add(
+                        "opacity-100"
+                    );
+                },
+                50
+            );
+        }
+
+        function closeAwardsModal() {
+
+            const modal =
+                document.getElementById(
+                    "awardsModal"
+                );
+
+            modal.classList.remove(
+                "opacity-100"
+            );
+
+            setTimeout(
+                () => {
+                    modal.classList.add(
+                        "hidden"
+                    );
+                },
+                300
+            );
+        }
 
         /* =========================================================
            WHATSAPP BOOKING
@@ -5106,21 +5607,20 @@ async function copyMonthlyTheme(){
                                         "special"
                                     ) {
 
-                                        return `
+                                        if (event.eventKind === "awards") {
+                                            return `<span class="w-1.5 h-1.5 rounded-full bg-brand-gold" aria-label="${event.shortName}"></span>`;
+                                        }
 
+                                        return `
                                             <span
                                                 class="night-redeemed-dot"
                                                 aria-label="${event.shortName}">
                                             </span>
-
                                         `;
                                     }
 
-
                                     return `
-
-                                        <span
-                                            class="w-1.5 h-1.5 rounded-full ${
+                                        <span class="w-1.5 h-1.5 rounded-full ${
                                                 event.type ===
                                                 "holiday"
                                                     ? "bg-brand-gold"
@@ -5150,7 +5650,7 @@ async function copyMonthlyTheme(){
                         specialEvent
                             ? `
 
-                                <span class="text-[7px] sm:text-[8px] uppercase tracking-wider text-red-400 mt-1 font-extrabold">
+                                <span class="text-[7px] sm:text-[8px] uppercase tracking-wider mt-1 font-extrabold ${specialEvent.eventKind === "awards" ? "text-brand-gold" : "text-red-400"}">
 
                                     ${specialEvent.calendarMark}
 
@@ -5316,17 +5816,19 @@ async function copyMonthlyTheme(){
                         isSpecial
                     ) {
 
-                        tag = `
-
-                            <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider mb-3 bg-red-500/10 text-red-400 border border-red-500/30">
-
-                                <span class="night-redeemed-dot"></span>
-
-                                ${event.portalTagline}
-
-                            </span>
-
-                        `;
+                        tag = event.eventKind === "awards"
+                            ? `
+                                <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider mb-3 bg-brand-gold/15 text-brand-gold border border-brand-gold/30">
+                                    <i data-lucide="award" class="w-3 h-3"></i>
+                                    ${event.portalTagline}
+                                </span>
+                            `
+                            : `
+                                <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider mb-3 bg-red-500/10 text-red-400 border border-red-500/30">
+                                    <span class="night-redeemed-dot"></span>
+                                    ${event.portalTagline}
+                                </span>
+                            `;
 
                     }
 
@@ -5369,7 +5871,7 @@ async function copyMonthlyTheme(){
                                     class="w-3 h-3">
                                 </i>
 
-                                Official Sequence • ${event.seasonLabel}
+                                ${event.eventKind === "awards" ? `${event.seasonLabel} • ${formatDate(event.churchDate)}` : `Official Sequence • ${event.seasonLabel}`}
 
                             </div>
 
@@ -5394,6 +5896,16 @@ async function copyMonthlyTheme(){
 
 
                                 ${seasonBadge}
+                                ${
+                                    event.eventKind === "awards"
+                                        ? `
+                                            <button type="button" class="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-lg gold-gradient text-brand-navy text-[11px] font-extrabold uppercase tracking-[0.14em] shadow hover:scale-[1.02] transition">
+                                                <i data-lucide="award" class="w-4 h-4"></i>
+                                                Awards to Be Presented
+                                            </button>
+                                        `
+                                        : ""
+                                }
 
 
                                 ${
@@ -5630,7 +6142,7 @@ async function copyMonthlyTheme(){
                                     ? (
                                         event.season
                                             ? "SEASON " + event.season
-                                            : "31 DEC"
+                                            : shortDayMonth(event.churchDate)
                                     )
                                     : event.holiday
                             }
@@ -5914,6 +6426,8 @@ async function copyMonthlyTheme(){
 
                     closeNewMonthModal();
 
+                    closeAwardsModal();
+
                     closeTheologicalModal();
                 }
 
@@ -5999,6 +6513,6 @@ async function copyMonthlyTheme(){
 })();
 </script>
 
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a39c8de33addb56f',t:'MTc4OTE5MTM4Mw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a419bc958dedb575',t:'MTc5MDUwNDAxNg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a474affb8930b6da',t:'MTc5MTQ1NzcwNA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a62fbd5a7b14aa64',t:'MTc5NjEwMzQ0Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a62fbd5a7b14aa64',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a39c8de33addb56f',t:'MTc4OTE5MTM4Mw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a419bc958dedb575',t:'MTc5MDUwNDAxNg=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a474affb8930b6da',t:'MTc5MTQ1NzcwNA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6300a006d0c1640',t:'MTc5NjEwNjU4Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6300a006d0c1640',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
