@@ -729,6 +729,11 @@ tr:hover td{background:#eef3fc;}
   animation:fadeUp .55s ease both;
 }
 .hidden-section h2{margin-top:0;}
+/* ← Back to Main Screen buttons (every tab/screen) */
+.jcrgm-back-btn{display:inline-flex;align-items:center;gap:6px;width:auto;margin:0 0 14px;padding:9px 16px;border-radius:999px;border:1px solid rgba(212,175,55,.65);background:linear-gradient(135deg,#ffd700,#c9960a);color:#241a02;font-size:13.5px;font-weight:800;cursor:pointer;font-family:inherit;box-shadow:0 6px 18px rgba(212,175,55,.30);letter-spacing:.2px;}
+.jcrgm-back-btn:hover{filter:brightness(1.07);}
+.jcrgm-back-btn:active{transform:scale(.97);}
+.tl-backrow{display:flex;justify-content:flex-start;padding:14px 18px 0;}
 label{
   display:block;
   font-weight:600;
@@ -1814,6 +1819,7 @@ body.ss-noscroll{overflow:hidden;}
 
 <!-- Tithes -->
 <div id="tithesContent" class="hidden-section">
+<button type="button" class="jcrgm-back-btn" onclick="hideTithes()">← Back to Main Screen</button>
 <h2>Partnership, Tithes &amp; Offerings</h2>
 <p>Send via:</p>
 <ul>
@@ -1828,6 +1834,7 @@ body.ss-noscroll{overflow:hidden;}
 
 <!-- Sunday Programs -->
 <div id="sundayContent" style="display:none">
+<button type="button" class="jcrgm-back-btn" onclick="goBackToMain()">← Back to Main Screen</button>
 <h2>Morning Worship Service</h2>
 <p class="service-time">⏰ 09:00 – 12:35</p>
 <table>
@@ -1876,7 +1883,7 @@ body.ss-noscroll{overflow:hidden;}
   <div class="mm-wrap">
     <div class="mm-head">
       <div class="mm-title"><span class="mm-ico">🎵</span><span><b>Event Music Manager</b><small>Songs for every session — weddings, graduations &amp; more</small></span></div>
-      <button type="button" class="mm-close" onclick="closeMusicManager()">✕ Close</button>
+      <button type="button" class="mm-close" onclick="closeMusicManager()">← Back to Main Screen</button>
     </div>
     <div class="mm-body">
       <div class="mm-row mm-eventbar">
@@ -2940,7 +2947,7 @@ else init();
           <button type="button" class="ss-key" onclick="ssKeyTap('B')">⌫</button>
         </div>
         <div class="ss-auth-actions">
-          <button type="button" class="ss-btn" onclick="closeStampStudio()">✕ Cancel</button>
+          <button type="button" class="ss-btn" onclick="closeStampStudio()">← Back to Main Screen</button>
           <button type="button" class="ss-btn ss-btn-gold" onclick="ssVerifyPassword()">🔓 Unlock Stamp</button>
         </div>
       </div>
@@ -2962,7 +2969,7 @@ else init();
         <button type="button" class="ss-btn" onclick="ssDownloadPagePng()">🖼 Page PNG</button>
         <button type="button" class="ss-btn ss-btn-gold" id="ssExportPdfBtn" onclick="ssExportStampedPdf()">⬇ Download Stamped PDF</button>
         <button type="button" class="ss-btn" onclick="ssLockStudio()" title="Lock Stamp Studio">🔒 Lock</button>
-        <button type="button" class="ss-btn" onclick="closeStampStudio()">✕ Close</button>
+        <button type="button" class="ss-btn" onclick="closeStampStudio()">← Back to Main Screen</button>
       </div>
     </div>
 
@@ -4132,7 +4139,7 @@ window.DOMMatrix = window.DOMMatrix || window.WebKitCSSMatrix || function(){};
           <small>5+ Group Church Transport &middot; 50% Church Fare Support &middot; Movement Board</small>
         </span>
       </div>
-      <button type="button" class="tl-close" onclick="closeTransportDesk()">✕ Close</button>
+      <button type="button" class="tl-close" onclick="closeTransportDesk()">← Back to Main Screen</button>
     </div>
 
     <div class="tl-tabs" role="tablist">
@@ -4145,6 +4152,7 @@ window.DOMMatrix = window.DOMMatrix || window.WebKitCSSMatrix || function(){};
 
       <!-- ============ TAB 1: REQUEST TRANSPORT ============ -->
       <div class="tl-panel active" id="tlPanelReq">
+<div class="tl-backrow"><button type="button" class="jcrgm-back-btn" onclick="closeTransportDesk()">← Back to Main Screen</button></div>
 
         <!-- Official 5+ Group & 50/50 Policy Hero -->
         <div class="tl-policy-hero">
@@ -4416,6 +4424,7 @@ window.DOMMatrix = window.DOMMatrix || window.WebKitCSSMatrix || function(){};
 
       <!-- ============ TAB 2: 5+ GROUP GUIDE & CONTACTS ============ -->
       <div class="tl-panel" id="tlPanelInfo">
+<div class="tl-backrow"><button type="button" class="jcrgm-back-btn" onclick="closeTransportDesk()">← Back to Main Screen</button></div>
 
         <div class="tl-card">
           <h3 class="tl-h">🏛️ JCRGM 5+ Group Transport &amp; 50/50 Bill Policy</h3>
@@ -4549,6 +4558,7 @@ window.DOMMatrix = window.DOMMatrix || window.WebKitCSSMatrix || function(){};
 
       <!-- ============ TAB 3: MOVEMENT BOARD ============ -->
       <div class="tl-panel" id="tlPanelBoard">
+<div class="tl-backrow"><button type="button" class="jcrgm-back-btn" onclick="closeTransportDesk()">← Back to Main Screen</button></div>
         <div class="tl-sum" id="tlSum"></div>
         <div class="tl-filters">
           <button type="button" class="tl-fbtn active" data-f="all">All trips</button>
@@ -5444,6 +5454,16 @@ function openJCRGMChurchManagementPrayerCenter(){ window.location.href = "JCRGM_
 function openJCRGMCompleteBiblicalPropheticTrainingGuide(){ window.location.href = "JCRGM_Complete_Biblical_Prophetic_Training_Guide.html";}
 function viewMembers() {window.location.href = "images.html";}
 function showTithes(){const el=document.getElementById("tithesContent"); if(!el) return; el.style.display="block"; try{ el.scrollIntoView({behavior:"smooth"}); }catch(e){ el.scrollIntoView(); }}
+function hideTithes(){const el=document.getElementById("tithesContent"); if(el) el.style.display="none"; try{window.scrollTo({top:0,behavior:"smooth"});}catch(e){window.scrollTo(0,0);}}
+// ← Back to Main Screen: close every in-page tab/screen and return to the main screen (top of this page)
+function goBackToMain(){
+  try{ if(typeof window.closeMusicManager==="function") window.closeMusicManager(); }catch(e){}
+  try{ if(typeof window.closeStampStudio==="function") window.closeStampStudio(); }catch(e){}
+  try{ if(typeof window.closeTransportDesk==="function") window.closeTransportDesk(); }catch(e){}
+  hideTithes();
+}
+window.goBackToMain = goBackToMain;
+window.hideTithes = hideTithes;
 function openChurchConstitution() { window.location.href = "JCRGM_Church_Constitution.html"; }
 function openprophetsprayer() {window.location.href = "./prophets_daily_prayer.html";}
 function openMasterStudy(){window.location.href='./master-study/index.html';}
@@ -6030,5 +6050,20 @@ document.addEventListener("visibilitychange", function(){ if(!document.hidden) u
 })();
 </script>
 <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a507cac349dd8df8',t:'MTc5MzAwMDIwNw=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a564b8ebec0cb575',t:'MTc5Mzk3NDY1Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a564b8ebec0cb575',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5e682ae6bb83157',t:'MTc5NTMzNTU3OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5e682ae6bb83157',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a659bcc01ad6b56c',t:'MTc5NjU0MzgyMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a659bcc01ad6b56c',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>
+/* Back-to-main marker: when a portal tile is tapped, remember it (this tab)
+   so that page's "← Back to Main Screen" button (see jcrgm-back-button.js)
+   can use the browser Back button and restore this main screen exactly. */
+(function(){
+  document.addEventListener('click', function(e){
+    try{
+      var t = e.target;
+      var tile = t && t.closest ? t.closest('.tile') : null;
+      if(tile){ try{ sessionStorage.setItem('jcrgm-from-index', '1'); }catch(err){} }
+    }catch(err){}
+  }, true);
+})();
+</script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6de72ce5ae493ce',t:'MTc5NzkzNTM5OA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6de72ce5ae493ce',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
