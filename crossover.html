@@ -51,7 +51,7 @@
     .timeline{list-style:none;padding:0;margin:8px 0 0}
     .item{display:flex;gap:12px;padding:12px;border-radius:10px;align-items:flex-start;transition:all 0.3s ease;border-left:3px solid transparent}
     .item:hover{background:rgba(255,255,255,0.03)}
-    .item.active{background:rgba(245,158,11,0.16);box-shadow:0 0 12px rgba(245,158,11,0.35);transform:scale(1.01);border-left-color:var(--accent)}
+    .item.active{background:rgba(245,158,11,0.22);box-shadow:0 0 12px rgba(245,158,11,0.4);transform:scale(1.01);border-left-color:var(--accent);outline:1px solid rgba(245,158,11,0.55)}     .now-badge{display:inline-block;margin-left:8px;background:var(--accent);color:#071126;font-weight:800;font-size:11px;letter-spacing:.06em;padding:2px 8px;border-radius:999px;vertical-align:middle;white-space:nowrap}
     .time{min-width:104px;font-weight:700;color:var(--accent)}
     .content{flex:1}
     .role{color:var(--muted);font-size:13px;margin-top:6px}
@@ -118,7 +118,7 @@
     /* ===== BACK TO MAIN SCREEN (floating, always reachable) ===== */
     .jcrgm-back-float{position:fixed;top:14px;left:14px;z-index:9000;display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#071126;font-weight:800;font-size:14px;text-decoration:none;border-radius:999px;padding:10px 16px;box-shadow:0 10px 24px rgba(0,0,0,.45)}
     .jcrgm-back-float:hover{filter:brightness(1.08)}
-    @media print{.jcrgm-back-float{display:none !important}}
+    @media print{.jcrgm-back-float{display:none !important}.now-badge{display:none !important}}
 
     /* ===== MIDNIGHT COUNTDOWN POPUP ===== */
     .overlay{position:fixed;inset:0;z-index:9999;background:radial-gradient(ellipse at center,#111d3d 0%, #050a18 72%);
@@ -354,7 +354,7 @@
             <li class="item mama" data-start="01:00" data-end="02:00"><div class="time">01:00 — 02:00</div><div class="content"><div class="section-title">★ Mama Steps On to Minister<span class="badge pink">MAMA MINISTERS</span></div><div class="role muted">Mama — A dedicated hour of ministry over the New Year congregation; protocol team escorts her at 01:00 sharp</div></div></li>
 
             <li class="phase-divider"><span class="phase-num">Phase 6</span> Second Preaching</li>
-            <li class="item sermon" data-start="02:00" data-end="04:00"><div class="time">02:00 — 04:00</div><div class="content"><div class="section-title">★ Second Preaching — “Empowered for Greater Works in the New Year”<span class="badge">2 HOURS</span></div><div class="role muted">Bishop / Guest Minister — Anchors the morning watch of the crossover night</div></div></li>
+            <li class="item sermon" data-start="02:00" data-end="04:00"><div class="time">02:00 — 04:00</div><div class="content"><div class="section-title">★ Second Preaching — “<span class="ny-theme-second">Empowered for Greater Works</span> in the New Year”<span class="badge">2 HOURS</span></div><div class="role muted">Bishop / Guest Minister — Anchors the morning watch of the crossover night</div></div></li>
 
             <li class="phase-divider"><span class="phase-num">Phase 7</span> Communion &amp; Sunrise Sending</li>
             <li class="item" data-start="04:00" data-end="04:20"><div class="time">04:00 — 04:20</div><div class="content"><div class="section-title">Response &amp; Intercession Round 2 — Personal Breakthrough</div><div class="role muted">Intercessors — Finances, health, protection, activation for the New Year</div></div></li>
@@ -513,6 +513,10 @@
       setHidden('cdRef', !reference);
       setText('cdSub', theme + ' — ' + year);
       setText('cdCountdownLabel', 'Countdown to ' + year);
+
+      // Highlight in the Second Preaching title (Crossover programme) —
+      // always follows the saved theme; never stuck on the old default.
+      document.querySelectorAll('.ny-theme-second').forEach(el => { el.textContent = theme; });
 
       return { theme: theme, scripture: scripture, reference: reference };
     }
@@ -1094,6 +1098,7 @@
         setCloneText('#cdSub', nyTheme + ' — ' + getCrossoverTargetYear());
         const visionClone = clone.querySelector('#nyThemeVision');
         if(visionClone) visionClone.textContent = ' — New Year Theme: “' + nyTheme + '”' + (nyReference ? ' (' + nyReference + ')' : '') + (nyScripture ? ' — ' + formatScriptureQuote(nyScripture) : '');
+        clone.querySelectorAll('.ny-theme-second').forEach(el => { el.textContent = nyTheme; });   // Second Preaching title follows the saved theme
         // the manual-entry form & its header shortcut are not part of the downloaded programme
         const nySettingsClone = clone.querySelector('.newyear-settings');
         if(nySettingsClone) nySettingsClone.remove();
@@ -1103,6 +1108,8 @@
         if(backBtnClone) backBtnClone.remove();   // floating back button is for this live page, not the downloaded programme
         const alertClone = clone.querySelector('#countdownAlert');
         if(alertClone) alertClone.hidden = true;   // never bake a live alert into a downloaded programme
+        clone.querySelectorAll('.now-badge').forEach(el => el.remove());            // NOW badge is live-only — the downloaded file re-highlights itself when opened
+        clone.querySelectorAll('.item.active').forEach(el => el.classList.remove('active'));
         const cPrint = clone.querySelector('#printBtn');
         const cDown = clone.querySelector('#downloadBtn');
         if(cPrint) cPrint.textContent = 'Print ' + p.label;
@@ -1372,36 +1379,94 @@
         `${days.toString().padStart(2,'0')}d ${hrs.toString().padStart(2,'0')}h ${mins.toString().padStart(2,'0')}m ${secs.toString().padStart(2,'0')}s`;
     }
 
-    // highlight the segment that is LIVE right now (only inside the open programme)
-    function highlightSegment(){
-      const now = new Date();
-      const currentMinutes = now.getHours()*60 + now.getMinutes();
-      const activePanel = document.querySelector('.program-panel.active');
-      if(!activePanel) return;
-      activePanel.querySelectorAll('.item').forEach(segment=>{
-        const [startH,startM] = segment.dataset.start.split(':').map(Number);
-        const [endH,endM]   = segment.dataset.end.split(':').map(Number);
-        const startMinutes = startH*60 + startM;
-        const endMinutes   = endH*60 + endM;
+    // ===== NOW HIGHLIGHT — always highlight the programme that is live by DATE and TIME =====
+    // Both programmes run overnight 19:30 -> 05:00 (570 minutes).
+    // Crossover Night is dated: it begins 31 December 19:30 and ends 1 January 05:00 —
+    // so it only highlights on that date window, never on other days.
+    // The Allnight (Night Watch) has no fixed calendar date on this page, so it
+    // follows the overnight window on any date (evening -> the early hours after midnight).
+    const PROGRAMME_START_MIN = 19*60 + 30;   // 19:30
+    const PROGRAMME_LENGTH_MIN = 570;         // 19:30 -> 05:00 next morning
 
-        let isLive;
-        if(endMinutes < startMinutes){ // crosses midnight
-          isLive = currentMinutes >= startMinutes || currentMinutes < endMinutes;
-        } else if(endMinutes === 0 && startMinutes > 0){ // ends exactly at midnight
-          isLive = currentMinutes >= startMinutes;
-        } else {
-          isLive = currentMinutes >= startMinutes && currentMinutes < endMinutes;
-        }
+    function programmeStartForPanel(panelId, now){
+      // start of the overnight window this moment belongs to (today 19:30, or yesterday's if before 19:30)
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 19, 30, 0);
+      if(now < start) start.setDate(start.getDate() - 1);
+      if(panelId === 'panel-crossover'){
+        // Crossover only counts when its window began on 31 December
+        if(start.getMonth() !== 11 || start.getDate() !== 31) return null;
+      }
+      return start;
+    }
+
+    function minutesIntoProgramme(segmentTime, programmeStart){
+      const parts = segmentTime.split(':');
+      let v = (Number(parts[0]) * 60 + Number(parts[1])) - PROGRAMME_START_MIN;
+      if(v < 0) v += 1440;   // after-midnight times belong to the same night
+      return v;
+    }
+
+    // highlight the segment that is LIVE right now (only inside the open programme, only on its date + time)
+    function highlightSegment(scrollToLive){
+      const now = new Date();
+      // clear any previous live marking everywhere first (both panels + badges)
+      document.querySelectorAll('.item.active').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.now-badge').forEach(el => el.remove());
+
+      const activePanel = document.querySelector('.program-panel.active');
+      if(!activePanel) return null;
+      const start = programmeStartForPanel(activePanel.id, now);
+      if(!start) return null;                       // not this programme's date
+      const elapsed = (now - start) / 60000;        // minutes since the programme began
+      if(elapsed < 0 || elapsed >= PROGRAMME_LENGTH_MIN) return null;   // outside 19:30-05:00
+
+      let liveEl = null;
+      activePanel.querySelectorAll('.item').forEach(segment=>{
+        if(!segment.dataset.start || !segment.dataset.end) return;
+        const isLive = elapsed >= minutesIntoProgramme(segment.dataset.start, start)
+                    && elapsed <  minutesIntoProgramme(segment.dataset.end, start);
         segment.classList.toggle('active', isLive);
+        if(isLive){
+          liveEl = segment;
+          const title = segment.querySelector('.section-title');
+          if(title && !title.querySelector('.now-badge')){
+            const badge = document.createElement('span');
+            badge.className = 'now-badge';
+            badge.textContent = '\u25B6 NOW';
+            title.appendChild(badge);
+          }
+        }
       });
+
+      if(scrollToLive && liveEl){
+        try{ if(liveEl.scrollIntoView) liveEl.scrollIntoView({behavior:'smooth', block:'center'}); }catch(e){}
+      }
+      return liveEl;
+    }
+
+    // On Crossover night itself (31 Dec 19:30 -> 1 Jan 05:00), open the Crossover
+    // programme automatically so the live item is highlighted straight away.
+    // The operator can still switch to Allnight afterwards.
+    function autoOpenCrossoverIfLive(){
+      try{
+        const now = new Date();
+        const start = programmeStartForPanel('panel-crossover', now);
+        if(!start) return;
+        const elapsed = (now - start) / 60000;
+        if(elapsed < 0 || elapsed >= PROGRAMME_LENGTH_MIN) return;
+        if(!document.querySelector('#panel-crossover.active') && typeof switchProgram === 'function') switchProgram('crossover');
+      }catch(e){}
     }
 
     setInterval(updateCountdown, 1000);
     setInterval(highlightSegment, 10000);
     setInterval(checkAutoCountdown, 500);
     setInterval(checkOneMinuteAlert, 500);
+    document.addEventListener('visibilitychange', () => { if(!document.hidden) highlightSegment(); });
+    window.addEventListener('focus', () => highlightSegment());
     updateCountdown();
-    highlightSegment();
+    autoOpenCrossoverIfLive();
+    highlightSegment(true);   // once on open: highlight the live item and scroll it into view
   </script>
 </body>
 </html>

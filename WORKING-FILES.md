@@ -7,7 +7,7 @@ Always update the root copies, keep this register current, and regenerate
 Keep all files in the SAME folder when deploying (index.html links to the
 tab pages by filename; tab pages link back to `index.html`).
 
-Last updated: 22 Dec 2026
+Last updated: 25 Dec 2026
 
 ## Working files (received, updated, deliverable)
 
@@ -20,6 +20,19 @@ Last updated: 22 Dec 2026
    Manual New Year theme + scripture entry (saved in browser), scripture
    reference auto-fills the KJV quote, 1-minute alert at 23:58:50,
    midnight countdown popup highlights theme/scripture,
+   Second Preaching title in the Crossover programme
+   (“<saved theme> in the New Year”) follows the saved theme too —
+   live on typing/Save, on sync from another phone, and baked into
+   downloads (fixed 25 Dec 2026: it was hard-coded text stuck on the
+   “Empowered for Greater Works” default),
+   NOW highlight by DATE + TIME (25 Dec 2026): the programme item live
+   at the current date/time is highlighted with a ▶ NOW badge —
+   Crossover only inside 31 Dec 19:30 → 1 Jan 05:00 (auto-opens that
+   programme on the night and scrolls the live item into view once);
+   Allnight follows the overnight 19:30–05:00 window on any date
+   (no fixed date on the page); re-checks on tab refocus/visible;
+   downloaded programmes strip the live badge and re-highlight
+   themselves when opened at the right date/time,
    floating ← Back to Main Screen button.
 3. **Church Calendar.html** — Liturgical & Public Calendar.
    Women Sunday / Youth Sunday separated (Youth moves to the next Sunday
