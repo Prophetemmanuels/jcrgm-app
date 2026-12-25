@@ -916,6 +916,13 @@ async function syncThemeToSupase(themeData, scriptureData, countdownData){{
       document.querySelectorAll('.program-panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.prog-btn').forEach(b => b.classList.remove('active'));
       panel.classList.add('active');
+      const btn = document.querySelector('.prog-btn[data-program="' + name + '"]');
+      if(btn) btn.classList.add('active');
+      // Trigger updateCountdown if switching to countdown panel
+      if(name === 'countdown') updateCountdown();
+      // Sync theme updates if needed
+      syncThemeToSupase({logo: THEME_LOGO_SRC, bg: THEME_BG_SRC, fonts: [], scripture: CURRENT_SCRIPTURE || '', countdown: CURRENT_MIDNIGHT_COUNTDOWN || ''});
+      panel.classList.add('active');
       const btn = document.getElementById(name === 'allnight' ? 'btnAllnight' : 'btnCrossover');
       if(btn) btn.classList.add('active');
       refreshActionButtons();
@@ -1229,10 +1236,11 @@ async function syncThemeToSupase(themeData, scriptureData, countdownData){{
       if (now > serviceStart) serviceStart.setFullYear(now.getFullYear() + 1);
 
       let diff = serviceStart - now;
-      if (diff <= 0) { document.getElementById('countdown').textContent = "00d 00h 00m 00s"; return; }
-
-      const days = Math.floor(diff / (1000*60*60*24)); diff -= days*24*60*60*1000;
-      const hrs  = Math.floor(diff / (1000*60*60));    diff -= hrs*60*60*1000;
+      if (diff <= 0) {
+        document.getElementById('countdown').innerText = "00:00:00";
+        document.getElementById('countdownAlert').style.display = 'none';
+        // Trigger midnight event
+        syncThemeToSupase({logo: THEME_LOGO_SRC, bgrs*60*60*1000;
       const mins = Math.floor(diff / (1000*60));       diff -= mins*60*1000;
       const secs = Math.floor(diff / 1000);
 
@@ -1274,6 +1282,6 @@ async function syncThemeToSupase(themeData, scriptureData, countdownData){{
     highlightSegment();
   </script>
 <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6de5fd4ab734ecd',t:'MTc5NzkzNDYyMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6de5fd4ab734ecd',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f83c6a8bab2727',t:'MTc5ODIwNTgwMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f83c6a8bab2727',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f8510e6cd854c1',t:'MTc5ODIwNjY0NQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f8510e6cd854c1',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
