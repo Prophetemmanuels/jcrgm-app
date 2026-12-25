@@ -32,7 +32,17 @@ Last updated: 25 Dec 2026
    Allnight follows the overnight 19:30–05:00 window on any date
    (no fixed date on the page); re-checks on tab refocus/visible;
    downloaded programmes strip the live badge and re-highlight
-   themselves when opened at the right date/time,
+   themselves when opened at the right date/time; programme order adjusted 25 Dec 2026 — 20:10 Intercession, 20:40 Praise & Worship
+   (description written for praise & worship time), 21:10 Prayer Band leading
+   repentance prayers with the heading “Corporate Repentance & Cleansing” left
+   the same, 21:30 Individual/Group Ministrations & Presentations, 21:50–22:10
+   Scripture Reading & Introduction of the Word, 22:10–23:30 First Preaching
+   (badge and description adjusted to 1h20), 23:30 Mass Prayers as Church
+   (“Prayerline” removed from the Phase 3 heading), 00:50 Offering & Praise,
+   02:00–02:20 Word Charge preparing for main preaching, 02:20–04:35 Bishop
+   Ministering (saved-theme span on its title), 04:35–04:45 Prayerline &
+   Anointing Session, 04:45–05:00 Victory Praise then programme done
+   (Allnight programme untouched),
    floating ← Back to Main Screen button.
 3. **Church Calendar.html** — Liturgical & Public Calendar.
    Women Sunday / Youth Sunday separated (Youth moves to the next Sunday
