@@ -115,6 +115,11 @@
     #alertRemaining{display:inline-block;margin-top:10px;background:#f59e0b;color:#071126;font-weight:900;font-size:13px;letter-spacing:1px;border-radius:999px;padding:5px 14px}
     .alert-close{position:absolute;top:8px;right:8px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.4);color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600}
 
+    /* ===== BACK TO MAIN SCREEN (floating, always reachable) ===== */
+    .jcrgm-back-float{position:fixed;top:14px;left:14px;z-index:9000;display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#071126;font-weight:800;font-size:14px;text-decoration:none;border-radius:999px;padding:10px 16px;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+    .jcrgm-back-float:hover{filter:brightness(1.08)}
+    @media print{.jcrgm-back-float{display:none !important}}
+
     /* ===== MIDNIGHT COUNTDOWN POPUP ===== */
     .overlay{position:fixed;inset:0;z-index:9999;background:radial-gradient(ellipse at center,#111d3d 0%, #050a18 72%);
       display:flex;align-items:center;justify-content:center}
@@ -173,6 +178,7 @@
   </style>
 </head>
 <body>
+  <a id="backToMainBtn" class="jcrgm-back-float" href="index.html" aria-label="Back to main screen">← Back to Main Screen</a>
   <div class="container">
     <header>
       <div class="clockline" style="font-size:14px;color:#f59e0b;font-weight:700;text-align:right;width:100%">
@@ -423,44 +429,6 @@
   </div>
 
   <script>
-const THEME_LOGO_SRC = "data:image/jpeg;base64,..."; // Default or from existing
-const THEME_BG_SRC = "data:image/jpeg;base64,..."; // Default or from existing
-let themeLogoReady = false, themeBgReady = false;
-function ensureThemeLogo(){return new Promise(res=>{if(themeLogoReady)return res();try{const im=new Image();im.onload=()=>{themeLogoImg=im;themeLogoReady=true;res()};im.onerror=()=>res();im.src=THEME_LOGO_SRC}catch(e){res()}})}
-function ensureThemeBg(){return new Promise(res=>{if(themeBgReady)return res();try{const im=new Image();im.onload=()=>{themeBgImg=im;themeBgReady=true;res()};im.onerror=()=>res();im.src=THEME_BG_SRC}catch(e){res()}})}
-function ensureThemeFonts(){
- try{
-  await Promise.all([
-   document.fonts.load("700 100px 'Playfair Display'"),
-   document.fonts.load("800 100px 'Playfair Display'"),
-   document.fonts.load("italic 400 32px 'Playfair Display'"),
-   document.fonts.load("italic 400 52px 'Great Vibes'"),
-  ]);
- }catch(e){}
-}
-
-const SUPASE_URL = "https://YOUR_SUPABASE_URL.supabase.co";
-const SUPASE_KEY = "YOUR_SUPASE_KEY";
-// Supase client initialization (if not already present)
-const supabase = SUPASE_URL && SUPASE_KEY ? createSupaseClient(SUPASE_URL, SUPASE_KEY) : null;
-
-async function syncThemeToSupase(themeData, scriptureData, countdownData){{
-  if(!supabase) return;
-  try{{
-    // Sync Crossover Theme updates to Supase
-    const {{ error }} = await supabase.from('crossover_theme_updates').insert([{{
-      theme_logo: themeData?.logo || THEME_LOGO_SRC,
-      theme_bg: themeData?.bg || THEME_BG_SRC,
-      theme_fonts: themeData?.fonts || [],
-      scripture: scriptureData || "",
-      midnight_countdown: countdownData || "",
-      updated_at: new Date().toISOString()
-    }}]);
-    if(error) console.error('Supase sync error:', error);
-    else console.log('Crossover Theme updated on Supase successfully.');
-  }}catch(e){ console.error('Supase sync failed:', e); }
-}}
-
     // populate created date
     document.getElementById('createdDate').textContent = new Date().toLocaleString();
 
@@ -916,13 +884,6 @@ async function syncThemeToSupase(themeData, scriptureData, countdownData){{
       document.querySelectorAll('.program-panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.prog-btn').forEach(b => b.classList.remove('active'));
       panel.classList.add('active');
-      const btn = document.querySelector('.prog-btn[data-program="' + name + '"]');
-      if(btn) btn.classList.add('active');
-      // Trigger updateCountdown if switching to countdown panel
-      if(name === 'countdown') updateCountdown();
-      // Sync theme updates if needed
-      syncThemeToSupase({logo: THEME_LOGO_SRC, bg: THEME_BG_SRC, fonts: [], scripture: CURRENT_SCRIPTURE || '', countdown: CURRENT_MIDNIGHT_COUNTDOWN || ''});
-      panel.classList.add('active');
       const btn = document.getElementById(name === 'allnight' ? 'btnAllnight' : 'btnCrossover');
       if(btn) btn.classList.add('active');
       refreshActionButtons();
@@ -988,6 +949,8 @@ async function syncThemeToSupase(themeData, scriptureData, countdownData){{
         if(nySettingsClone) nySettingsClone.remove();
         const setNyBtnClone = clone.querySelector('#setNyThemeBtn');
         if(setNyBtnClone) setNyBtnClone.remove();
+        const backBtnClone = clone.querySelector('#backToMainBtn');
+        if(backBtnClone) backBtnClone.remove();   // floating back button is for this live page, not the downloaded programme
         const alertClone = clone.querySelector('#countdownAlert');
         if(alertClone) alertClone.hidden = true;   // never bake a live alert into a downloaded programme
         const cPrint = clone.querySelector('#printBtn');
@@ -1225,6 +1188,18 @@ async function syncThemeToSupase(themeData, scriptureData, countdownData){{
       if(overlay) overlay.hidden = true;
     });
 
+    // ← Back to Main Screen: return to the main screen we were opened from
+    const backToMainBtn = document.getElementById('backToMainBtn');
+    if(backToMainBtn) backToMainBtn.addEventListener('click', function(e){
+      e.preventDefault();
+      let fromMain = false;
+      try{ fromMain = sessionStorage.getItem('jcrgm-from-index') === '1'; }catch(err){}
+      const ref = document.referrer || '';
+      const refIsIndex = /(^|\/)index\.html?(\?|#|$)/.test(ref);
+      if((fromMain || refIsIndex) && window.history && window.history.length > 1){ window.history.back(); }
+      else { window.location.href = 'index.html'; }
+    });
+
     // live time display
     setInterval(() => { document.getElementById('liveTime').textContent = new Date().toLocaleTimeString(); }, 1000);
     document.getElementById('liveTime').textContent = new Date().toLocaleTimeString();
@@ -1236,19 +1211,16 @@ async function syncThemeToSupase(themeData, scriptureData, countdownData){{
       if (now > serviceStart) serviceStart.setFullYear(now.getFullYear() + 1);
 
       let diff = serviceStart - now;
-      if (diff <= 0) {
-        document.getElementById('countdown').innerText = "00:00:00";
-        document.getElementById('countdownAlert').style.display = 'none';
-        // Trigger midnight event
-        syncThemeToSupase({logo: THEME_LOGO_SRC, bgrs*60*60*1000;
+      if (diff <= 0) { document.getElementById('countdown').textContent = "00d 00h 00m 00s"; return; }
+
+      const days = Math.floor(diff / (1000*60*60*24)); diff -= days*24*60*60*1000;
+      const hrs  = Math.floor(diff / (1000*60*60));    diff -= hrs*60*60*1000;
       const mins = Math.floor(diff / (1000*60));       diff -= mins*60*1000;
       const secs = Math.floor(diff / 1000);
 
       document.getElementById('countdown').textContent =
         `${days.toString().padStart(2,'0')}d ${hrs.toString().padStart(2,'0')}h ${mins.toString().padStart(2,'0')}m ${secs.toString().padStart(2,'0')}s`;
-    
-    // Sync Crossover Theme, Scripture, and Midnight Countdown to Supase
-    syncThemeToSupase({logo: THEME_LOGO_SRC, bg: THEME_BG_SRC, fonts: [], scripture: CURRENT_SCRIPTURE || '', countdown: CURRENT_MIDNIGHT_COUNTDOWN || ''});}
+    }
 
     // highlight the segment that is LIVE right now (only inside the open programme)
     function highlightSegment(){
@@ -1281,7 +1253,5 @@ async function syncThemeToSupase(themeData, scriptureData, countdownData){{
     updateCountdown();
     highlightSegment();
   </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6de5fd4ab734ecd',t:'MTc5NzkzNDYyMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6de5fd4ab734ecd',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
