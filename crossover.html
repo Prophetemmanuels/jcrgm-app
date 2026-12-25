@@ -423,6 +423,44 @@
   </div>
 
   <script>
+const THEME_LOGO_SRC = "data:image/jpeg;base64,..."; // Default or from existing
+const THEME_BG_SRC = "data:image/jpeg;base64,..."; // Default or from existing
+let themeLogoReady = false, themeBgReady = false;
+function ensureThemeLogo(){return new Promise(res=>{if(themeLogoReady)return res();try{const im=new Image();im.onload=()=>{themeLogoImg=im;themeLogoReady=true;res()};im.onerror=()=>res();im.src=THEME_LOGO_SRC}catch(e){res()}})}
+function ensureThemeBg(){return new Promise(res=>{if(themeBgReady)return res();try{const im=new Image();im.onload=()=>{themeBgImg=im;themeBgReady=true;res()};im.onerror=()=>res();im.src=THEME_BG_SRC}catch(e){res()}})}
+function ensureThemeFonts(){
+ try{
+  await Promise.all([
+   document.fonts.load("700 100px 'Playfair Display'"),
+   document.fonts.load("800 100px 'Playfair Display'"),
+   document.fonts.load("italic 400 32px 'Playfair Display'"),
+   document.fonts.load("italic 400 52px 'Great Vibes'"),
+  ]);
+ }catch(e){}
+}
+
+const SUPASE_URL = "https://YOUR_SUPABASE_URL.supabase.co";
+const SUPASE_KEY = "YOUR_SUPASE_KEY";
+// Supase client initialization (if not already present)
+const supabase = SUPASE_URL && SUPASE_KEY ? createSupaseClient(SUPASE_URL, SUPASE_KEY) : null;
+
+async function syncThemeToSupase(themeData, scriptureData, countdownData){{
+  if(!supabase) return;
+  try{{
+    // Sync Crossover Theme updates to Supase
+    const {{ error }} = await supabase.from('crossover_theme_updates').insert([{{
+      theme_logo: themeData?.logo || THEME_LOGO_SRC,
+      theme_bg: themeData?.bg || THEME_BG_SRC,
+      theme_fonts: themeData?.fonts || [],
+      scripture: scriptureData || "",
+      midnight_countdown: countdownData || "",
+      updated_at: new Date().toISOString()
+    }}]);
+    if(error) console.error('Supase sync error:', error);
+    else console.log('Crossover Theme updated on Supase successfully.');
+  }}catch(e){ console.error('Supase sync failed:', e); }
+}}
+
     // populate created date
     document.getElementById('createdDate').textContent = new Date().toLocaleString();
 
@@ -1200,7 +1238,9 @@
 
       document.getElementById('countdown').textContent =
         `${days.toString().padStart(2,'0')}d ${hrs.toString().padStart(2,'0')}h ${mins.toString().padStart(2,'0')}m ${secs.toString().padStart(2,'0')}s`;
-    }
+    
+    // Sync Crossover Theme, Scripture, and Midnight Countdown to Supase
+    syncThemeToSupase({logo: THEME_LOGO_SRC, bg: THEME_BG_SRC, fonts: [], scripture: CURRENT_SCRIPTURE || '', countdown: CURRENT_MIDNIGHT_COUNTDOWN || ''});}
 
     // highlight the segment that is LIVE right now (only inside the open programme)
     function highlightSegment(){
@@ -1234,5 +1274,6 @@
     highlightSegment();
   </script>
 <script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6de5fd4ab734ecd',t:'MTc5NzkzNDYyMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6de5fd4ab734ecd',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f83c6a8bab2727',t:'MTc5ODIwNTgwMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f83c6a8bab2727',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
