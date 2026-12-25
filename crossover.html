@@ -297,7 +297,7 @@
           <!-- ===== NEW YEAR THEME & SCRIPTURE: MANUAL ENTRY ===== -->
           <div class="newyear-settings" id="nySettings">
             <strong style="font-size:16px">✨ Crossover into <span id="nyTargetYear">the New Year</span> — Enter the New Year Theme &amp; Scripture</strong>
-            <div class="panel-note" style="margin-top:6px">Type the theme for the incoming year, then type a Scripture Reference (e.g. Isaiah 43:19) and the verse will auto-fill as a quote below — or type/edit the scripture text yourself. They will be highlighted here on the programme, in the Vision Declaration, and on the full-screen midnight countdown popup — during the 10-second countdown and at “HAPPY NEW YEAR!”. Press <strong>Save</strong> and they will be remembered on this device/browser for crossover night.</div>
+            <div class="panel-note" style="margin-top:6px">Type the theme for the incoming year, then type a Scripture Reference (e.g. Isaiah 43:19) and the verse will auto-fill as a quote below — or type/edit the scripture text yourself. They will be highlighted here on the programme, in the Vision Declaration, and on the full-screen midnight countdown popup — during the 10-second countdown and at “HAPPY NEW YEAR!”. Press <strong>Save</strong> and they are remembered on this device — and, when online, updated on ALL phones with the app (same Supabase sync as Church Management). Other phones receive it on their next open, or within ~20 seconds while the page is open.</div>
             <div class="ny-form">
               <div>
                 <label class="ny-field-label" for="nyThemeInput">New Year Theme *</label>
@@ -440,7 +440,7 @@
     // Saved in this browser/device (localStorage) so it survives a reload on
     // crossover night. The downloaded programme bakes the values in as text.
     const NY_STORAGE_KEY = 'jcrgm-crossover-new-year-v1';
-    const NY_DEFAULTS = { theme:'Empowered for Greater Works', scripture:'', reference:'' };
+    const NY_DEFAULTS = { theme:'Empowered for Greater Works', scripture:'', reference:'', _updatedAt: 0 };
 
     function getCrossoverTargetYear(){
       const now = new Date();
@@ -457,7 +457,8 @@
         return {
           theme: typeof saved.theme === 'string' ? saved.theme : NY_DEFAULTS.theme,
           scripture: typeof saved.scripture === 'string' ? saved.scripture : '',
-          reference: typeof saved.reference === 'string' ? saved.reference : ''
+          reference: typeof saved.reference === 'string' ? saved.reference : '',
+          _updatedAt: (typeof saved._updatedAt === 'number' && isFinite(saved._updatedAt)) ? saved._updatedAt : 0
         };
       }catch(e){ return Object.assign({}, NY_DEFAULTS); }
     }
@@ -533,6 +534,7 @@
     ['nyThemeInput','nyRefInput','nyScriptureInput'].forEach(id => {
       const el = document.getElementById(id);
       if(el) el.addEventListener('input', () => {
+        nyFormDirty = true;
         applyNewYearTheme(getEnteredNewYearData());
         setNyStatus('Previewing as you type — press Save to remember it on this device.', false);
       });
@@ -549,24 +551,26 @@
         return;
       }
       const applied = applyNewYearTheme(data);
-      try{
-        localStorage.setItem(NY_STORAGE_KEY, JSON.stringify(applied));
-        setNyStatus('Saved ✓ — highlighted on the programme and the midnight countdown.', false);
-      }catch(e){
-        setNyStatus('Applied on screen ✓ — but this browser would not save it. Open this file in Chrome/Edge and press Save again.', true);
-      }
+      const toSave = Object.assign({}, applied, { _updatedAt: Date.now() });
+      nyFormDirty = false;
+      try{ localStorage.setItem(NY_STORAGE_KEY, JSON.stringify(toSave)); }catch(e){}
+      setNyStatus('Saving to all phones…', false);
+      publishCrossoverTheme(toSave);   // cloud sync: updates every phone with the app
     });
 
     const nyClearBtn = document.getElementById('nyClearBtn');
     if(nyClearBtn) nyClearBtn.addEventListener('click', () => {
-      try{ localStorage.removeItem(NY_STORAGE_KEY); }catch(e){}
+      const cleared = Object.assign({}, NY_DEFAULTS, { _updatedAt: Date.now() });
+      try{ localStorage.setItem(NY_STORAGE_KEY, JSON.stringify(cleared)); }catch(e){}
+      nyFormDirty = false;
       lastAutoScriptureText = '';
       lastAutoReference = '';
       const hintEl = document.getElementById('nyRefHint');
       if(hintEl) hintEl.textContent = NY_REF_HINT_DEFAULT;
       populateNewYearInputs(NY_DEFAULTS);
       applyNewYearTheme(NY_DEFAULTS);
-      setNyStatus('Restored default: “' + NY_DEFAULTS.theme + '”.', false);
+      setNyStatus('Restoring default on all phones…', false);
+      publishCrossoverTheme(cleared);
     });
 
     // header shortcut — jump straight to the manual-entry form
@@ -580,6 +584,152 @@
         if(el) el.focus({preventScroll:true});
       }, 400);
     });
+
+    // ===== CLOUD SYNC — update the New Year theme on ALL phones =====
+    // Uses the same Supabase project/table as Church Management sync
+    // (jcrgm_mgmt_records). One record per crossover year:
+    // collection='crossoverNewYearTheme', record_id='<year>'.
+    // Saving on any phone publishes here; every other phone fetches it on
+    // load, then every 20 seconds while the page is open (and again on
+    // reconnect / when the tab becomes visible). localStorage remains the
+    // offline-safe copy, so the theme still works with no connection.
+    const NY_SB_URL = "https://yisfzexlbjeoeujvmmno.supabase.co";
+    const NY_SB_KEY = "sb_publishable_NJvHqe_S_6QxZwQD0THexg_-Za92muj";   // publishable (anon) key — same one baked into Church Management sync
+    const NY_SB_TABLE = "jcrgm_mgmt_records";
+    const NY_SYNC_COLLECTION = "crossoverNewYearTheme";
+    const NY_SYNC_META_KEY = "jcrgm-crossover-theme-sync-v1";
+    let nyFormDirty = false;
+    let nySyncInFlight = false;
+    let nyPendingRemoteAt = 0;
+    let nyLastPushedAt = (function(){ try{ const m = JSON.parse(localStorage.getItem(NY_SYNC_META_KEY) || "null"); return m && m.lastPushedAt ? Number(m.lastPushedAt) : 0; }catch(e){ return 0; } })();
+
+    function nySaveSyncMeta(){ try{ localStorage.setItem(NY_SYNC_META_KEY, JSON.stringify({ lastPushedAt: nyLastPushedAt })); }catch(e){} }
+
+    function nyDeviceId(){
+      try{
+        let id = localStorage.getItem("jcrgm-crossover-device-id") || "";
+        if(!id){ id = "dev-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem("jcrgm-crossover-device-id", id); }
+        return id;
+      }catch(e){ return "dev-local"; }
+    }
+
+    function nyNormalize(data){
+      if(!data || typeof data !== "object") return null;
+      return {
+        theme: typeof data.theme === "string" ? data.theme : "",
+        scripture: typeof data.scripture === "string" ? data.scripture : "",
+        reference: typeof data.reference === "string" ? data.reference : "",
+        _updatedAt: Number(data._updatedAt || 0) || 0
+      };
+    }
+
+    function nySameContent(a, b){
+      return !!a && !!b && a.theme === b.theme && a.scripture === b.scripture && a.reference === b.reference;
+    }
+
+    function nyHeaders(extra){
+      const h = { "apikey": NY_SB_KEY, "Authorization": "Bearer " + NY_SB_KEY, "Accept": "application/json" };
+      if(extra) Object.keys(extra).forEach(function(k){ h[k] = extra[k]; });
+      return h;
+    }
+
+    async function fetchCloudTheme(year){
+      const url = NY_SB_URL + "/rest/v1/" + NY_SB_TABLE + "?collection=eq." + encodeURIComponent(NY_SYNC_COLLECTION) + "&record_id=eq." + encodeURIComponent(String(year)) + "&select=collection,record_id,record,updated_at";
+      const res = await fetch(url, { method: "GET", headers: nyHeaders() });
+      if(!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()).slice(0, 220));
+      const rows = await res.json();
+      if(!rows || !rows.length) return null;
+      const rec = nyNormalize(rows[0].record);
+      if(!rec) return null;
+      if(!rec._updatedAt && rows[0].updated_at) rec._updatedAt = Date.parse(rows[0].updated_at) || 0;
+      return rec;
+    }
+
+    async function pushCloudTheme(data){
+      const year = Number(data.year || getCrossoverTargetYear());
+      const record = {
+        id: String(year), year: year,
+        theme: data.theme || NY_DEFAULTS.theme,
+        scripture: data.scripture || "",
+        reference: data.reference || "",
+        _updatedAt: Number(data._updatedAt || Date.now()) || Date.now(),
+        _deviceId: nyDeviceId()
+      };
+      const url = NY_SB_URL + "/rest/v1/" + NY_SB_TABLE + "?on_conflict=collection,record_id";
+      const res = await fetch(url, {
+        method: "POST",
+        headers: nyHeaders({ "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=minimal" }),
+        body: JSON.stringify({ collection: NY_SYNC_COLLECTION, record_id: String(year), record: record, updated_at: new Date(record._updatedAt).toISOString() })
+      });
+      if(!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()).slice(0, 220));
+      nyLastPushedAt = record._updatedAt;
+      nySaveSyncMeta();
+      return record;
+    }
+
+    function publishCrossoverTheme(data){
+      pushCloudTheme(data).then(function(){
+        setNyStatus("Saved ✓ — updated on all phones with the app.", false);
+      }).catch(function(err){
+        console.warn("Crossover theme cloud sync failed:", err);
+        setNyStatus("Saved on this phone ✓ — it will update all phones when connection returns (stay online, or tap Save again).", true);
+      });
+    }
+
+    function applyRemoteTheme(remote){
+      populateNewYearInputs(remote);
+      lastAutoScriptureText = "";
+      lastAutoReference = "";
+      try{ localStorage.setItem(NY_STORAGE_KEY, JSON.stringify({ theme: remote.theme, scripture: remote.scripture, reference: remote.reference, _updatedAt: remote._updatedAt })); }catch(e){}
+      applyNewYearTheme(remote);
+      if(!remote.scripture && remote.reference) tryAutoFillScripture("cloud");
+      nyFormDirty = false;
+    }
+
+    async function syncCrossoverTheme(source){
+      if(nySyncInFlight) return;
+      nySyncInFlight = true;
+      try{
+        const year = getCrossoverTargetYear();
+        const remote = await fetchCloudTheme(year);
+        const local = getStoredNewYearTheme();
+        if(remote && (remote._updatedAt > local._updatedAt || (remote._updatedAt === local._updatedAt && !nySameContent(remote, local)))){
+          if(nyFormDirty){
+            // Never overwrite what the operator is typing right now.
+            if(nyPendingRemoteAt !== remote._updatedAt){
+              nyPendingRemoteAt = remote._updatedAt;
+              setNyStatus("A newer theme has arrived from another phone — press Save to publish yours instead, or reload the page to receive it.", false);
+            }
+          } else {
+            const changed = !nySameContent(remote, local);
+            applyRemoteTheme(remote);
+            if(changed) setNyStatus("✓ Updated from another phone: “" + remote.theme + "”.", false);
+          }
+        } else {
+          // No newer cloud copy: publish this phone's saved entry (migrates
+          // pre-sync local saves, and retries after an offline save).
+          const hasLocalEntry = local._updatedAt > 0 || local.theme !== NY_DEFAULTS.theme || !!local.scripture || !!local.reference;
+          if(hasLocalEntry){
+            if(!local._updatedAt){
+              local._updatedAt = Date.now();
+              try{ localStorage.setItem(NY_STORAGE_KEY, JSON.stringify(local)); }catch(e){}
+              applyNewYearTheme(local);
+            }
+            if(local._updatedAt !== nyLastPushedAt && !nyFormDirty) await pushCloudTheme(local);
+          }
+        }
+      }catch(err){
+        console.warn("Crossover theme sync failed:", err);
+        if(source === "load") setNyStatus("Theme is saved on this phone. Cloud sync will retry automatically when online.", true);
+      }finally{
+        nySyncInFlight = false;
+      }
+    }
+
+    syncCrossoverTheme("load");
+    setInterval(function(){ if(!document.hidden) syncCrossoverTheme("poll"); }, 20000);
+    window.addEventListener("online", function(){ syncCrossoverTheme("online"); });
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) syncCrossoverTheme("visible"); });
 
     // ===== AUTO-FILL SCRIPTURE FROM REFERENCE (built-in KJV library) =====
     // Type a reference such as Isaiah 43:19 in the Scripture Reference box and
