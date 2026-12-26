@@ -593,6 +593,23 @@ body.admin-unlocked .guest-badge{
     margin-top:3px;
 }
 
+/* ---------- Allnight & Crossover meeting schedules ---------- */
+.special-sched{ margin-top:24px; }
+.special-sched h3{ color:var(--primary); margin:0 0 4px; font-size:18px; }
+.special-sched .special-meta{ color:var(--muted); font-size:13px; margin-bottom:10px; }
+.special-sched table{ width:100%; border-collapse:collapse; font-size:13px; }
+.special-sched th{ background:#eef3f8; color:#17365d; text-align:left; padding:9px; }
+.special-sched td{ padding:9px; border-top:1px solid #edf0f4; vertical-align:top; }
+.special-sched .s-time{ white-space:nowrap; font-weight:700; color:var(--primary); }
+.special-sched .s-item small{ display:block; color:var(--muted); font-weight:400; margin-top:2px; }
+.special-sched .s-person{ font-weight:700; }
+.special-sched .s-empty{ color:var(--muted); font-style:italic; font-weight:400; }
+.special-actions{ display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 12px; }
+.special-row{ display:grid; grid-template-columns:110px 1fr; gap:6px 12px; padding:10px 0; border-top:1px solid #edf0f4; }
+.special-row .s-time{ font-weight:700; color:var(--primary); font-size:13px; padding-top:8px; }
+.special-row .s-desc{ color:var(--muted); font-size:12px; margin-top:2px; margin-bottom:6px; }
+@media (max-width:640px){ .special-row{ grid-template-columns:1fr; } }
+
 @media print{
     .guest-row{ display:none !important; }
     .guest-hint{ display:none !important; }
@@ -880,6 +897,20 @@ footer{
         display:none!important;
     }
 
+    /* Print ONE meeting schedule alone: hide the monthly roster,
+       the print heading and the other meeting's schedule. */
+    body.print-special .print-head,
+    body.print-special #schedule,
+    body.print-special #rotationMap,
+    body.print-special #sundayMatrix{
+        display:none!important;
+    }
+
+    body.print-special-allnight .special-sched[data-type="crossover"],
+    body.print-special-crossover .special-sched[data-type="allnight"]{
+        display:none!important;
+    }
+
     .print-head{
         display:block!important;
         text-align:center;
@@ -989,9 +1020,13 @@ body.view-only .main-grid{ grid-template-columns:1fr; }
 body.view-only .fresh-shuffle, body.view-only .shuffle-note{ display:none !important; }
 @media(max-width:700px){ .sync-row > div{ flex-basis:100%; } }
 
+    .jcrgm-back-float{position:fixed;top:12px;left:12px;z-index:9998;background:#c9a227;color:#102b4e;font-weight:700;font-size:13px;text-decoration:none;padding:9px 14px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+    .jcrgm-back-float:hover{background:#dcb73a}
+    @media print{.jcrgm-back-float{display:none!important}}
 </style>
 </head>
 <body class="view-only">
+    <a id="backToMainBtn" class="jcrgm-back-float" href="index.html" aria-label="Back to main screen">← Back to Main Screen</a>
 
 <!-- =====================================================
      HEADER
@@ -1124,6 +1159,18 @@ body.view-only .fresh-shuffle, body.view-only .shuffle-note{ display:none !impor
             <div class="day">Friday</div>
             <div class="name">Midweek Service</div>
             <div class="time">15:00 – 18:00</div>
+        </div>
+
+        <div class="service-time-card">
+            <div class="day">Allnight Meeting</div>
+            <div class="name">Night Vigil</div>
+            <div class="time">19:30 – 05:00</div>
+        </div>
+
+        <div class="service-time-card">
+            <div class="day">Crossover Meeting</div>
+            <div class="name">Crossover Night (31 December)</div>
+            <div class="time">19:30 – 05:00</div>
         </div>
     </div>
 </div>
@@ -1290,6 +1337,36 @@ body.view-only .fresh-shuffle, body.view-only .shuffle-note{ display:none !impor
         </div>
     </div>
 
+    <!-- ALLNIGHT & CROSSOVER MEETING SCHEDULES (admin entry) -->
+    <div class="card admin-only no-print" id="specialEditorCard">
+        <h2>🌙 Allnight &amp; Crossover Meeting Schedules</h2>
+        <p class="sync-small" style="margin-bottom:12px;">
+            Fixed programmes from the Crossover programme file (19:30–05:00). Choose the meeting type,
+            set its date, type or pick each pastor's name, then press <b>Save Meeting Schedule</b>.
+            Saved as admin, it syncs to all devices with your sync code — everyone can see and print it below.
+        </p>
+
+        <label for="specialType">Meeting Type</label>
+        <select id="specialType" onchange="renderSpecialEditor()">
+            <option value="allnight">Allnight Meeting</option>
+            <option value="crossover">Crossover Meeting (31 December)</option>
+        </select>
+
+        <label for="specialDate">Meeting Date (evening, from 19:30)</label>
+        <input type="date" id="specialDate">
+        <datalist id="pastor-roster"></datalist>
+
+        <div id="specialEditorList" style="margin-top:10px"></div>
+
+        <div class="actions">
+            <button class="primary" onclick="saveSpecialSchedule()">Save Meeting Schedule</button>
+            <button class="light" onclick="renderSpecialEditor()">Reload Saved Names</button>
+            <button class="danger" onclick="clearSpecialSchedule()">Clear This Meeting</button>
+        </div>
+        <div id="specialStatus" class="sync-small" style="margin-top:8px;"></div>
+        <p class="sync-small" style="margin-top:8px;">Tip: press <b>Save</b> for this meeting before switching the Meeting Type, or unsaved names on screen will be replaced by the saved ones.</p>
+    </div>
+
     <div id="currentService"></div>
 
     <div id="summary" class="summary"></div>
@@ -1314,6 +1391,8 @@ body.view-only .fresh-shuffle, body.view-only .shuffle-note{ display:none !impor
         <div id="sundayMatrix" class="no-print"></div>
 
         <div id="schedule"></div>
+
+        <div id="specialSchedules"></div>
     </div>
 
 </main>
@@ -1359,6 +1438,15 @@ const FRIDAY_SERVICE   = "Friday Midweek Service";
 ========================================================= */
 let people   = [];
 let schedule = [];
+
+/* Programme templates taken from crossover.html (Allnight + Crossover Night, 19:30–05:00). */
+const ALLNIGHT_PROGRAMME = [{"time": "19:30–20:00", "item": "Arrival, Seating & Worship Atmosphere", "desc": "Ushers, Media, Intercessors — Soft worship, seating guidance, mic checks"}, {"time": "20:00–20:10", "item": "Opening Prayer, Welcome & House Guidelines", "desc": "MC & Prayer Team — Opening the night; Scripture: Psalm 91"}, {"time": "20:10–20:40", "item": "Praise & Thanksgiving", "desc": "Praise Team — Songs of victory and thanksgiving"}, {"time": "20:40–21:10", "item": "Deep Worship & Surrender", "desc": "Worship Team — Soaking worship; congregation kneels"}, {"time": "21:10–21:30", "item": "Corporate Repentance & Cleansing", "desc": "Leadership — Altar call of repentance; Scripture: Psalm 51"}, {"time": "21:30–21:50", "item": "Choir Ministration", "desc": "Choir — Songs preparing hearts for the Word"}, {"time": "21:50–22:00", "item": "Scripture Reading & Introduction of the Word", "desc": "MC — Reading of the anchor scripture; preacher escorted to the pulpit"}, {"time": "22:00–23:30", "item": "★ First Preaching — “The Word for the Watch”", "desc": "Bishop / Guest Minister — Full 1h30 delegated; ushers hold movement, media records"}, {"time": "23:30–00:00", "item": "Prayerline / Mass Prayer", "desc": "Immediately after the Word — all ministers to the front; mass prayer carrying the night to midnight"}, {"time": "00:00–00:30", "item": "Holy Communion at the Midnight Watch", "desc": "Pastoral Team — Reverent communion at midnight; quiet worship"}, {"time": "00:30–00:50", "item": "Deliverance & Breakthrough Prayers", "desc": "Prayer Warriors — War prayers; breaking of stagnation"}, {"time": "00:50–01:00", "item": "Choir Prelude — Preparing Hearts", "desc": "Choir — Soft ministration as the congregation prepares for Mama's ministry"}, {"time": "01:00–02:00", "item": "★ Mama Steps On to Minister", "desc": "Mama — A dedicated hour of ministry; protocol team escorts her at 01:00 sharp"}, {"time": "02:00–04:00", "item": "★ Second Preaching — “The Word for the New Season”", "desc": "Bishop / Guest Minister — Anchors the morning watch of the night vigil"}, {"time": "04:00–04:15", "item": "Response & Altar Call", "desc": "Pastoral Team — Ministry in response to the Word"}, {"time": "04:15–04:30", "item": "Testimonies", "desc": "Testimony Team — Max 3 testimonies, 5 minutes each (pre-vetted)"}, {"time": "04:30–04:45", "item": "Anointing Service", "desc": "Anointing Team — Anointing of hands, head & feet"}, {"time": "04:45–04:55", "item": "Thanksgiving Worship (Sunrise)", "desc": "Choir & Worship Team — Gentle morning worship; offering of thanks"}, {"time": "04:55–05:00", "item": "Closing Prayer & Benediction", "desc": "Bishop & Pastoral Team — Benediction; safe journey home"}];
+
+const CROSSOVER_PROGRAMME = [{"time": "19:30–20:00", "item": "Arrival, Seating & Worship Atmosphere", "desc": "Ushers, Media, Intercessors — Soft instrumental worship, seating guidance, mic checks"}, {"time": "20:00–20:10", "item": "Opening Protocols / Prayers", "desc": "MC — Opening declaration, welcome address, house guidelines"}, {"time": "20:10–20:40", "item": "Intercession", "desc": "Intercessors — Standing in the gap in prayer for the night, the church, families and the nation"}, {"time": "20:40–21:10", "item": "Praise & Worship", "desc": "Praise Team & Choir — Joyful praise and heartfelt worship: songs of thanksgiving, victory and exaltation, with singing, dancing and celebration before the Lord as hearts are lifted for the Word"}, {"time": "21:10–21:30", "item": "Corporate Repentance & Cleansing", "desc": "Prayer Band — Leading the church in repentance prayers; personal and corporate cleansing before the Word (Scripture: Psalm 51)"}, {"time": "21:30–21:50", "item": "Individual / Group Ministrations & Presentations", "desc": "Groups & Individuals — Special ministrations and presentations prepared by departments, groups and individuals to minister to the church"}, {"time": "21:50–22:10", "item": "Scripture Reading & Introduction of the Word", "desc": "MC — Reading of the anchor Scripture and introduction of the Word; preacher escorted to the pulpit for 22:10"}, {"time": "22:10–23:30", "item": "★ First Preaching — “The Word That Carries Us Into the New Year”", "desc": "Bishop / Guest Minister — Full 1h20 delegated from 22:10; ushers hold movement, media records"}, {"time": "23:30–00:00", "item": "Mass Prayers as Church", "desc": "All ministers to the front; the whole church praying together as one family until midnight — a 1-minute alert at 23:58:50 warns ministers & media to prepare, ending exactly as the countdown begins"}, {"time": "00:00–00:10", "item": "★ 10-Second Countdown Popup → Praise Explosion Into the New Year", "desc": "At 23:59:50 the full-screen popup counts 10… 9… 8… live on screen & projector — at 00:00: “HAPPY NEW YEAR!” with shouting, drums & praise — the entered New Year theme & scripture are highlighted on the popup throughout the countdown — ⏰ 1-minute alert at 23:58:50"}, {"time": "00:10–00:30", "item": "New Year Prophetic Declarations & Anointing", "desc": "Bishop — Declarations over the congregation; fresh anointing oil"}, {"time": "00:30–00:50", "item": "Vision Declaration for the New Year", "desc": "Leadership — Reading of annual theme, commitments & projects ahead"}, {"time": "00:50–01:00", "item": "Offering & Praise", "desc": "Ushers & Praise Team — Offering lifted with praise and thanksgiving as the congregation prepares for Mama's ministry at 01:00"}, {"time": "01:00–02:00", "item": "★ Mama Steps On to Minister", "desc": "Mama — A dedicated hour of ministry over the New Year congregation; protocol team escorts her at 01:00 sharp"}, {"time": "02:00–02:20", "item": "Word Charge — Preparing for Main Preaching", "desc": "Minister — Charging the church from the Word and preparing hearts for the main preaching"}, {"time": "02:20–04:35", "item": "★ Bishop Ministering — Main Preaching", "desc": "Bishop / Guest Minister — Main preaching; anchors the morning watch of the crossover night"}, {"time": "04:35–04:45", "item": "Prayerline & Anointing Session", "desc": "Pastoral & Anointing Teams — Prayerline ministration and anointing session; anoint hands, head & feet for the New Year"}, {"time": "04:45–05:00", "item": "Victory Praise", "desc": "Praise Team, Choir & Whole Church — Victory praise celebrating the victory of the night and the New Season; final exhortation and benediction, programme done at 05:00 sharp — safe journey home"}];
+
+/* specialSchedules (Allnight / Crossover manual schedules) are declared
+   with their engine further below; the templates above are the fixed
+   programmes from crossover.html. */
 
 /* =========================================================
    CHURCH SYNC + PASSWORD LOCK
@@ -1602,7 +1690,7 @@ async function pushToCloud(){
     if(!mode) return;
     const payload = {
         version: 2,
-        people, schedule,
+        people, schedule, specialSchedules,
         month: document.getElementById("month").value,
         pattern: document.getElementById("servicePattern").value,
         rotation: rotationMode(),
@@ -1689,19 +1777,21 @@ function applyRemoteData(data){
             shuffleCount: Number(item.shuffleCount || 0),
             isSunday: item.isSunday !== undefined ? item.isSunday : item.day === "Sunday"
         }));
+    specialSchedules = normalizeSpecialSchedules(data.specialSchedules);
     lastUpdatedAt = Number(data.updatedAt || Date.now());
     if(data.month) document.getElementById("month").value = data.month;
     if(data.pattern) document.getElementById("servicePattern").value = data.pattern;
     if(data.rotation) document.getElementById("rotationMode").value = data.rotation;
     // keep local copy in sync without re-pushing
     storage.set("jcrgm_schedule_data_v2", JSON.stringify({
-        version: 2, people, schedule,
+        version: 2, people, schedule, specialSchedules,
         month: document.getElementById("month").value,
         pattern: document.getElementById("servicePattern").value,
         rotation: rotationMode(),
         updatedAt: lastUpdatedAt
     }));
     renderPeople(); renderGroups(); renderSchedule(); updateCurrentService();
+    renderSpecialSchedules(); renderSpecialEditor();
 }
 
 async function syncNow(){
@@ -1758,7 +1848,7 @@ function exportDataFile(){
         app: "JCRGM Service Schedule Router",
         version: 2,
         syncCode: syncConfig.code,
-        people, schedule,
+        people, schedule, specialSchedules,
         month: document.getElementById("month").value,
         pattern: document.getElementById("servicePattern").value,
         rotation: rotationMode(),
@@ -1858,7 +1948,7 @@ function applyEditMode(){
     // disable edit buttons (keep Print/Export/Search enabled)
     document.querySelectorAll("button").forEach(btn => {
         const oc = (btn.getAttribute("onclick") || "");
-        if(/addPerson|shuffleGroups|generate\(|clearAll|freshShuffle|removePerson/.test(oc)){
+        if(/addPerson|shuffleGroups|generate\(|clearAll|freshShuffle|removePerson|saveSpecialSchedule|clearSpecialSchedule/.test(oc)){
             btn.disabled = !unlocked;
             btn.style.opacity = unlocked ? "" : "0.45";
             btn.style.cursor = unlocked ? "" : "not-allowed";
@@ -1866,6 +1956,8 @@ function applyEditMode(){
     });
     renderPeople();
     renderSchedule();
+    renderSpecialSchedules();
+    renderSpecialEditor();
 }
 
 
@@ -2140,6 +2232,8 @@ function groupClass(index){
    DISPLAY PEOPLE
 ========================================================= */
 function renderPeople(){
+
+    if(typeof updateSpecialRoster === "function") updateSpecialRoster();
 
     const box = document.getElementById("people");
 
@@ -3911,6 +4005,345 @@ function indexOfRole(serviceIndex, role){
     return service.assignments.findIndex(a => a.role === role);
 }
 
+
+/* =========================================================
+   ALLNIGHT & CROSSOVER MEETING SCHEDULES
+   ---------------------------------------------------------
+   Two extra schedule types, taken from the Crossover
+   programme file (crossover.html): the Allnight programme
+   and the Crossover Night programme, 19:30 -> 05:00.
+   The admin types/picks each pastor's name on every
+   programme item and presses Save. The result is stored in
+   `specialSchedules` and travels inside the normal save
+   payload (local save + Supabase cloud push), so everyone
+   with this sync code can see and print it. View-only
+   devices simply display the saved names.
+========================================================= */
+let specialSchedules = { allnight: null, crossover: null };
+
+const ALLNIGHT_MEETING  = "Allnight Meeting";
+const CROSSOVER_MEETING = "Crossover Meeting";
+
+function specialLabel(type){
+    return type === "crossover" ? CROSSOVER_MEETING : ALLNIGHT_MEETING;
+}
+
+function specialTemplate(type){
+    return type === "crossover" ? CROSSOVER_PROGRAMME : ALLNIGHT_PROGRAMME;
+}
+
+function hasSpecialSchedules(){
+    return !!(specialSchedules.allnight || specialSchedules.crossover);
+}
+
+/* Keep only well-formed data from local saves / cloud / imports */
+function normalizeSpecialSchedules(raw){
+    const out = { allnight: null, crossover: null };
+    if(!raw || typeof raw !== "object") return out;
+    ["allnight", "crossover"].forEach(function(key){
+        const saved = raw[key];
+        if(!saved || typeof saved !== "object") return;
+        const list = Array.isArray(saved.assignments) ? saved.assignments : [];
+        out[key] = {
+            type: key,
+            date: (typeof saved.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(saved.date)) ? saved.date : "",
+            updatedAt: Number(saved.updatedAt || 0) || 0,
+            assignments: list.map(function(a){
+                return {
+                    time:   String((a && a.time) || ""),
+                    item:   String((a && a.item) || ""),
+                    desc:   String((a && a.desc) || ""),
+                    person: String((a && a.person) || "")
+                };
+            })
+        };
+    });
+    return out;
+}
+
+/* A saved name is matched to today's programme item by time + title,
+   falling back to the same position when the title still matches. */
+function specialPersonFor(saved, index, tplItem){
+    if(!saved || !Array.isArray(saved.assignments)) return "";
+    const exact = saved.assignments.find(function(a){ return a.time === tplItem.time && a.item === tplItem.item; });
+    if(exact) return exact.person || "";
+    const byIndex = saved.assignments[index];
+    return (byIndex && byIndex.item === tplItem.item) ? (byIndex.person || "") : "";
+}
+
+function updateSpecialRoster(){
+    const dl = document.getElementById("pastor-roster");
+    if(dl){
+        dl.innerHTML = people.map(function(p){ return `<option value="${escapeHtml(p)}"></option>`; }).join("");
+    }
+}
+
+function defaultSpecialDate(type){
+    const now = new Date();
+    if(type === "crossover"){
+        let y = now.getFullYear();
+        if(now.getMonth() === 0 && now.getDate() === 1) y = y - 1;   /* just after midnight: night began last Dec */
+        return y + "-12-31";
+    }
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const dd = String(now.getDate()).padStart(2, "0");
+    return `${now.getFullYear()}-${mm}-${dd}`;
+}
+
+function renderSpecialEditor(){
+    const list = document.getElementById("specialEditorList");
+    if(!list) return;
+
+    const typeEl = document.getElementById("specialType");
+    const type = (typeEl && typeEl.value === "crossover") ? "crossover" : "allnight";
+    const tpl  = specialTemplate(type);
+    const saved = specialSchedules[type];
+
+    updateSpecialRoster();
+
+    const dateEl = document.getElementById("specialDate");
+    if(dateEl && document.activeElement !== dateEl){
+        dateEl.value = (saved && saved.date) ? saved.date : defaultSpecialDate(type);
+    }
+
+    list.innerHTML = tpl.map(function(t, i){
+        const person = specialPersonFor(saved, i, t);
+        return `
+        <div class="special-row">
+            <div class="s-time">${escapeHtml(t.time)}</div>
+            <div>
+                <b>${escapeHtml(t.item)}</b>
+                ${t.desc ? `<div class="s-desc">${escapeHtml(t.desc)}</div>` : ""}
+                <input type="text" class="special-person-input" list="pastor-roster"
+                    value="${escapeHtml(person)}"
+                    placeholder="Pastor name — type or pick from list"
+                    autocomplete="off"
+                    onkeydown="if(event.key==='Enter'){ saveSpecialSchedule(); }">
+            </div>
+        </div>`;
+    }).join("");
+
+    const status = document.getElementById("specialStatus");
+    if(status){
+        if(saved){
+            const named = saved.assignments.filter(function(a){ return a.person; }).length;
+            status.textContent = "Saved: " + specialLabel(type) +
+                (saved.date ? " • " + formatDate(saved.date) : "") +
+                " • " + named + " of " + tpl.length + " items have a name. Edit above and press Save to update everyone.";
+        }else{
+            status.textContent = "Nothing saved for this meeting type yet. Type the pastor names above, then press Save.";
+        }
+    }
+}
+
+function renderSpecialSchedules(){
+    const box = document.getElementById("specialSchedules");
+    if(!box) return;
+
+    const blocks = [];
+    ["allnight", "crossover"].forEach(function(type){
+        const saved = specialSchedules[type];
+        if(!saved) return;
+        const tpl = specialTemplate(type);
+        const rows = tpl.map(function(t, i){
+            const person = specialPersonFor(saved, i, t);
+            return `<tr>
+                <td class="s-time">${escapeHtml(t.time)}</td>
+                <td class="s-item"><b>${escapeHtml(t.item)}</b>${t.desc ? `<small>${escapeHtml(t.desc)}</small>` : ""}</td>
+                <td class="${person ? "s-person" : "s-empty"}">${person ? escapeHtml(person) : "Not yet assigned"}</td>
+            </tr>`;
+        }).join("");
+        blocks.push(`
+        <div class="special-sched" data-type="${type}">
+            <h3>${type === "crossover" ? "✨" : "🌙"} ${escapeHtml(specialLabel(type))} Schedule</h3>
+            <div class="special-meta">${saved.date ? escapeHtml(formatDate(saved.date)) + " • " : ""}19:30 – 05:00 overnight programme • Pastor names entered by admin</div>
+            <div class="special-actions no-print">
+                <button type="button" class="primary" onclick="printSpecialSchedule('${type}')">🖨 Print / Save PDF — this schedule only</button>
+                <button type="button" class="light" onclick="downloadSpecialSchedule('${type}')">⬇ Download — this schedule only</button>
+            </div>
+            <table>
+                <thead><tr><th>Time</th><th>Programme Item</th><th>Pastor / Minister</th></tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`);
+    });
+
+    box.innerHTML = blocks.join("");
+}
+
+function saveSpecialSchedule(){
+
+    if(!requireEdit()) return;
+
+    const typeEl = document.getElementById("specialType");
+    const type = (typeEl && typeEl.value === "crossover") ? "crossover" : "allnight";
+    const tpl  = specialTemplate(type);
+
+    const dateEl = document.getElementById("specialDate");
+    const date = dateEl ? String(dateEl.value || "").trim() : "";
+    if(!date){
+        alert("Choose the meeting date first (the evening the programme starts, 19:30).");
+        if(dateEl) dateEl.focus();
+        return;
+    }
+
+    const inputs = Array.prototype.slice.call(document.querySelectorAll(".special-person-input"));
+    const assignments = tpl.map(function(t, i){
+        return {
+            time:   t.time,
+            item:   t.item,
+            desc:   t.desc,
+            person: inputs[i] ? String(inputs[i].value || "").trim() : ""
+        };
+    });
+
+    specialSchedules[type] = {
+        type: type,
+        date: date,
+        updatedAt: Date.now(),
+        assignments: assignments
+    };
+
+    saveData(false);
+    renderSpecialSchedules();
+    renderSpecialEditor();
+
+    const named = assignments.filter(function(a){ return a.person; }).length;
+
+    alert(
+        "Saved: " + specialLabel(type) + " schedule (" + formatDate(date) + ").\n\n" +
+        named + " of " + tpl.length + " programme items have a pastor name." +
+        (hasCloud()
+            ? "\n\nSyncing to all devices with code " + syncConfig.code + " — everyone can now see it."
+            : "\n\nSaved on this device. Set up cloud sync (Church Sync above) so every device receives it.")
+    );
+}
+
+function clearSpecialSchedule(){
+
+    if(!requireEdit()) return;
+
+    const typeEl = document.getElementById("specialType");
+    const type = (typeEl && typeEl.value === "crossover") ? "crossover" : "allnight";
+
+    if(!specialSchedules[type]){
+        alert("No saved " + specialLabel(type) + " schedule to clear.");
+        return;
+    }
+
+    if(!confirm("Clear the saved " + specialLabel(type) + " schedule? This removes it for everyone after sync.")){
+        return;
+    }
+
+    specialSchedules[type] = null;
+    saveData(false);
+    renderSpecialEditor();
+    renderSpecialSchedules();
+}
+
+
+/* =========================================================
+   PRINT / DOWNLOAD ONE MEETING SCHEDULE ALONE
+   ---------------------------------------------------------
+   Print: isolate just that schedule in the print output and
+   set the document title, so "Save as PDF" in the print
+   dialog gets a clean file name. Download: a standalone
+   HTML file containing only that meeting's schedule.
+========================================================= */
+function specialFileBase(type){
+    const saved = specialSchedules[type];
+    const label = specialLabel(type).replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    return "JCRGM_" + label + "_Schedule_" + ((saved && saved.date) || "Undated");
+}
+
+function printSpecialSchedule(type){
+    type = (type === "crossover") ? "crossover" : "allnight";
+    const saved = specialSchedules[type];
+    if(!saved){
+        alert("No saved " + specialLabel(type) + " schedule to print yet.\n\nAn admin must enter the pastor names and press Save first.");
+        return;
+    }
+    const restore = () => {
+        document.title = DEFAULT_TITLE;
+        document.body.classList.remove("print-special", "print-special-allnight", "print-special-crossover");
+        window.removeEventListener("afterprint", restore);
+    };
+    document.body.classList.add("print-special", type === "crossover" ? "print-special-crossover" : "print-special-allnight");
+    document.title = specialFileBase(type);
+    window.addEventListener("afterprint", restore);
+    window.print();
+    setTimeout(restore, 2000);
+}
+
+function downloadSpecialSchedule(type){
+    type = (type === "crossover") ? "crossover" : "allnight";
+    const saved = specialSchedules[type];
+    if(!saved){
+        alert("No saved " + specialLabel(type) + " schedule to download yet.\n\nAn admin must enter the pastor names and press Save first.");
+        return;
+    }
+
+    const tpl  = specialTemplate(type);
+    const base = specialFileBase(type);
+    const dateLabel = saved.date ? formatDate(saved.date) : "Date to be confirmed";
+
+    const rows = tpl.map(function(t, i){
+        const person = specialPersonFor(saved, i, t);
+        return `<tr><td class="t">${escapeHtml(t.time)}</td>` +
+               `<td><b>${escapeHtml(t.item)}</b>${t.desc ? `<small>${escapeHtml(t.desc)}</small>` : ""}</td>` +
+               `<td class="${person ? "p" : "e"}">${person ? escapeHtml(person) : "Not yet assigned"}</td></tr>`;
+    }).join("");
+
+    const content =
+`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(base)}</title>
+<style>
+  body{ font-family:Arial,Helvetica,sans-serif; margin:0; padding:24px; color:#17202a; background:#f4f7fb; }
+  .sheet{ max-width:900px; margin:auto; background:#fff; border:1px solid #e4e7ec; border-radius:14px; padding:26px; }
+  h1{ margin:0 0 6px; color:#17365d; font-size:24px; }
+  .meta{ color:#667085; margin:0 0 16px; font-size:14px; }
+  table{ width:100%; border-collapse:collapse; font-size:14px; }
+  th{ background:#eef3f8; color:#17365d; text-align:left; padding:10px; }
+  td{ padding:10px; border-top:1px solid #edf0f4; vertical-align:top; }
+  td.t{ white-space:nowrap; font-weight:700; color:#17365d; }
+  td small{ display:block; color:#667085; margin-top:2px; }
+  td.p{ font-weight:700; }
+  td.e{ color:#667085; font-style:italic; }
+  .foot{ color:#667085; font-size:12px; margin-top:18px; }
+  .actions{ margin-bottom:16px; }
+  .actions button{ background:#17365d; color:#fff; border:0; border-radius:9px; padding:11px 18px; font-weight:700; font-size:15px; cursor:pointer; }
+  @media print{ .no-print{ display:none !important; } body{ background:#fff; padding:0; } .sheet{ border:0; padding:0; } @page{ margin:12mm; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="actions no-print"><button type="button" onclick="window.print()">Print / Save as PDF</button></div>
+  <h1>${type === "crossover" ? "✨" : "🌙"} ${escapeHtml(specialLabel(type))} Schedule</h1>
+  <p class="meta">${escapeHtml(dateLabel)} • 19:30 – 05:00 overnight programme • Jesus Christ Redeems Global Ministries</p>
+  <table>
+    <thead><tr><th>Time</th><th>Programme Item</th><th>Pastor / Minister</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <p class="foot">JCRGM Service Schedule Router • Pastor names entered by admin • “Not yet assigned” items are still open</p>
+</div>
+</body>
+</html>`;
+
+    const blob = new Blob([content], { type: "text/html;charset=utf-8" });
+    const url  = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = base + ".html";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
 /* =========================================================
    HELPERS
 ========================================================= */
@@ -3984,7 +4417,7 @@ const DEFAULT_TITLE = "JCRGM SERVICE SCHEDULE ROUTER";
 
 function printSchedule(){
 
-    if(!schedule.length){
+    if(!schedule.length && !hasSpecialSchedules()){
         alert("Generate a schedule first, then print it.");
         return;
     }
@@ -4014,7 +4447,7 @@ function printSchedule(){
 ========================================================= */
 function exportCSV(){
 
-    if(!schedule.length){
+    if(!schedule.length && !hasSpecialSchedules()){
         alert("Generate a schedule first.");
         return;
     }
@@ -4036,6 +4469,26 @@ function exportCSV(){
                 assignment.person,
                 assignment.edited ? (assignment.guest ? "Guest minister" : "Edited (roster)") : "Roster",
                 assignment.original || ""
+            ]);
+        });
+    });
+
+    ["allnight", "crossover"].forEach(function(type){
+        const saved = specialSchedules[type];
+        if(!saved) return;
+        const tpl = specialTemplate(type);
+        tpl.forEach(function(t, i){
+            rows.push([
+                saved.date || "",
+                saved.date ? new Date(saved.date + "T12:00:00").toLocaleDateString("en-US",{ weekday:"long" }) : "",
+                specialLabel(type),
+                t.time,
+                "Meeting Schedule",
+                "",
+                t.item,
+                specialPersonFor(saved, i, t) || "Not yet assigned",
+                "Manual (admin)",
+                ""
             ]);
         });
     });
@@ -4068,6 +4521,7 @@ function saveData(show = true){
         version: 2,
         people,
         schedule,
+        specialSchedules,
         month: document.getElementById("month").value,
         pattern: document.getElementById("servicePattern").value,
         rotation: rotationMode(),
@@ -4121,6 +4575,8 @@ function loadData(show = true){
                     : item.day === "Sunday"
             }));
 
+        specialSchedules = normalizeSpecialSchedules(data.specialSchedules);
+
         if(data.month){
             document.getElementById("month").value = data.month;
         }
@@ -4136,6 +4592,9 @@ function loadData(show = true){
         renderPeople();
         renderGroups();
         renderSchedule();
+
+        renderSpecialSchedules();
+        renderSpecialEditor();
 
         if(show){
             alert("Saved JCRGM schedule and leader records loaded.");
@@ -4230,5 +4689,21 @@ function init(){
 init();
 
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a556d7432ff4b572',t:'MTc5MzgyOTA5NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a556d7432ff4b572',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a587130d0b20b56c',t:'MTc5NDMzNDg2MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a587130d0b20b56c',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5e6a4d31bc2f047',t:'MTc5NTMzNjk3OA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5e6a4d31bc2f047',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a556d7432ff4b572',t:'MTc5MzgyOTA5NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a556d7432ff4b572',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a587130d0b20b56c',t:'MTc5NDMzNDg2MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a587130d0b20b56c',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5e6a4d31bc2f047',t:'MTc5NTMzNjk3OA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5e6a4d31bc2f047',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>
+<script>
+(function(){
+  var b = document.getElementById('backToMainBtn');
+  if(!b) return;
+  b.addEventListener('click', function(e){
+    var fromIndex = false;
+    try{ fromIndex = sessionStorage.getItem('jcrgm-from-index') === '1'; }catch(err){}
+    if(fromIndex && window.history && window.history.length > 1){
+      e.preventDefault();
+      window.history.back();
+    }
+    /* otherwise follow the link to index.html */
+  });
+})();
+</script>
+</body>
 </html>
