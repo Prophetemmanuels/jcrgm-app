@@ -602,9 +602,9 @@ td .row-actions{display:flex;gap:5px;flex-wrap:wrap}
     </div>
     <div class="grid stats" style="margin-top:16px">
       <div class="card stat"><div class="label">Service Meetings</div><strong id="statMeetings">0</strong><span class="muted">Consolidated in Admin</span></div>
-      <div class="card stat"><div class="label">Gross Offering</div><strong id="statOfferingTotal">0</strong><span class="muted">All ushers records</span></div>
+      <div class="card stat"><div class="label">Total Offering (After Expenses)</div><strong id="statOfferingTotal" class="financial-net">0</strong><span class="muted" id="statOfferingSub">Gross offering less expenses</span></div>
+      <div class="card stat"><div class="label">Gross Offering</div><strong id="statGrossOffering">0</strong><span class="muted">Before expenses</span></div>
       <div class="card stat"><div class="label">Total Expenses</div><strong id="statExpenseTotal">0</strong><span class="muted">Recorded in service panels</span></div>
-      <div class="card stat"><div class="label">Net Balance</div><strong id="statNetBalance" class="financial-net">0</strong><span class="muted">Offering minus expenses</span></div>
       <div class="card stat"><div class="label">Ushers Records</div><strong id="statUshers">0</strong><span class="muted" id="statUshersSub">Services captured</span></div>
       <div class="card stat"><div class="label">Ceremonies</div><strong id="statEvents">0</strong><span class="muted">Upcoming on calendar</span></div>
       <div class="card stat"><div class="label">Registrations</div><strong id="statRegs">0</strong><span class="muted">Awaiting confirmation</span></div>
@@ -616,6 +616,9 @@ td .row-actions{display:flex;gap:5px;flex-wrap:wrap}
         <div class="kpi"><span>Ushers submissions</span><b id="usherRecordsCount">0</b></div>
         <div class="kpi"><span>Upcoming ceremonies</span><b id="upcomingEvents">0</b></div>
         <div class="kpi"><span>Last recorded service total</span><b id="lastServiceTotal">—</b></div>
+        <div class="kpi"><span>Ushers net offering</span><b id="dashUsherNet">0</b></div>
+        <div class="kpi"><span>Branch net offering</span><b id="dashBranchNet">0</b></div>
+        <div class="kpi"><span>Branch expenses</span><b id="dashBranchExpenses">0</b></div>
       </div>
     </div>
     <div class="card" style="margin-top:16px">
@@ -631,7 +634,7 @@ td .row-actions{display:flex;gap:5px;flex-wrap:wrap}
       <div id="dashDeptToday"></div>
     </div>
     <div class="card" style="margin-top:16px">
-      <div class="section-head"><div><h3 style="margin:0">Attendance &amp; Total Offering by Service Date</h3><div class="sub muted">Consolidated across all gadgets for each dated service (latest first).</div></div>
+      <div class="section-head"><div><h3 style="margin:0">Ushers attendance &amp; offering by service date</h3><div class="sub muted">Ushers records consolidated by date (latest first). Branch finances are summarized in Quick Records and Branch management.</div></div>
         <div class="actions"><button class="btn small gold" onclick="openAdminGate()">🔐 Admin</button><button class="btn small secondary" onclick="navTo('usherattendance')">Ushers Record</button></div></div>
       <div id="dashboardServiceDates"><p class="muted">No ushers records yet.</p></div>
     </div>
@@ -1221,11 +1224,26 @@ function normaliseExpenses(list){
   });
 }
 function expenseTotal(rec){ return expenseEntries(rec).reduce(function(total,e){ return total+e.amount; },0); }
-function netBalance(rec){ return num(rec&&rec.offeringTotal)-expenseTotal(rec); }
+function recordOffering(rec){
+  if(!rec) return 0;
+  const categories=num(rec.offeringGeneral)+num(rec.offeringTithes)+num(rec.offeringBuilding)+num(rec.offeringWelfare)+num(rec.offeringSpecial);
+  if(rec.offeringTotal!==undefined&&rec.offeringTotal!==null&&rec.offeringTotal!=='') return num(rec.offeringTotal);
+  if(rec.offering!==undefined&&rec.offering!==null&&rec.offering!=='') return num(rec.offering);
+  return categories;
+}
+function netBalance(rec){ return recordOffering(rec)-expenseTotal(rec); }
 function financialTotals(arr){
-  const offering=(arr||[]).reduce(function(total,x){ return total+num(x.offeringTotal); },0);
+  const offering=(arr||[]).reduce(function(total,x){ return total+recordOffering(x); },0);
   const expenses=(arr||[]).reduce(function(total,x){ return total+expenseTotal(x); },0);
   return {offering:offering,expenses:expenses,net:offering-expenses};
+}
+function branchOperations(){
+  const rows=[];
+  (db.branches||[]).forEach(function(b){ (b.operations||[]).forEach(function(o){ rows.push(o); }); });
+  return rows;
+}
+function allServiceRecords(){
+  return (db.usherAttendance||[]).concat(branchOperations());
 }
 
 function migrate(d){
@@ -1246,10 +1264,14 @@ function migrate(d){
     x.offeringGeneral=Number(x.offeringGeneral||0);
     x.offeringBuilding=Number(x.offeringBuilding||0);x.offeringWelfare=Number(x.offeringWelfare||0);x.offeringSpecial=Number(x.offeringSpecial||0);
     x.expenses=normaliseExpenses(x.expenses);
-    x.expenseTotal=expenseTotal(x); x.netBalance=num(x.offeringTotal)-x.expenseTotal;
+    x.expenseTotal=expenseTotal(x); x.netBalance=recordOffering(x)-x.expenseTotal;
     x.status=x.status||'Final';
     if(!x.recordRef) x.recordRef='US-'+(String(usherSeq(d)+1));
   });
+  (d.branches||[]).forEach(function(b){ (b.operations||[]).forEach(function(o){
+    o.expenses=normaliseExpenses(o.expenses);
+    o.expenseTotal=expenseTotal(o); o.netBalance=recordOffering(o)-o.expenseTotal;
+  }); });
   // ceremony registrations: ensure form + reference metadata
   d.ceremonyRegistrations.forEach(function(r){
     r.status=r.status||'Registered';
@@ -1930,6 +1952,7 @@ function renderAdminConsolidated(){
         '<td class="num">'+money(expenseTotal(x))+'</td><td class="num"><b class="'+(balance<0?'financial-negative':'financial-net')+'">'+money(balance)+'</b></td>'+
         '<td>'+esc(x._deviceId?("…"+String(x._deviceId).slice(-6)):"—")+'</td>'+
         '<td class="no-print"><div class="row-actions">'+
+          usherExpenseRowButton(x.id)+
           iBtn('✎','Edit this entry (Admin)',"openUsherAttendance('"+x.id+"')")+
           iBtn('🗑','Delete this entry (Admin)',"delRecord('ushers','"+x.id+"')",'danger')+
         '</div></td></tr>';
@@ -2836,6 +2859,52 @@ function submitUsherAttendance(e,id){
   toast('Ushers record saved — reference '+o.recordRef+'. Syncing…','ok',4200);
   mgmtSyncNow('Ushers record');
 }
+function usherExpenseButton(id){
+  return `<button class="btn secondary" type="button" onclick="closeModal();openUsherExpense('${id}')">+ Add expense</button>`;
+}
+function usherExpenseRowButton(id){
+  return `<button class="btn secondary small" type="button" onclick="openUsherExpense('${id}')">+ Add expense</button>`;
+}
+function openUsherExpense(recordId){
+  const rec=db.usherAttendance.find(function(x){ return x.id===recordId; });
+  if(!rec){ toast('Service record not found.','err'); return; }
+  const balance=netBalance(rec);
+  modal(`
+    <h3 style="padding-right:36px">+ Add expense</h3>
+    <p class="muted"><b>${esc(rec.recordRef||'Service record')}</b> — ${esc(fmtDate(rec.date))} • ${esc(rec.service||'Service')}<br>Enter the expense details and amount. It will be deducted from this record and from the dashboard’s Total Offering.</p>
+    <div class="calc"><span class="muted">Gross offering</span><b>${money(rec.offeringTotal)}</b><span class="muted">Existing expenses</span><b>${money(expenseTotal(rec))}</b><span class="muted">Current balance</span><b>${money(balance)}</b></div>
+    <form id="usherExpenseForm" onsubmit="saveUsherExpense(event,'${recordId}')">
+      <div class="form" style="margin-top:14px">
+        <div class="full"><label for="ueDetails">Expense details *</label><textarea id="ueDetails" required rows="3" placeholder="e.g. Sound equipment hire, transport, refreshments"></textarea></div>
+        <div><label for="ueAmount">Amount (${esc(db.settings.currency||'ZMW')}) *</label><input id="ueAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00" oninput="updateUsherExpensePreview('${recordId}')"></div>
+      </div>
+      <div class="calc" style="margin-top:12px"><span class="muted">Balance after this expense</span><b id="uePreview">${money(balance)}</b></div>
+      <div class="actions" style="margin-top:14px"><button class="btn success" type="submit">Save expense</button><button class="btn secondary" type="button" onclick="closeModal()">Cancel</button></div>
+    </form>
+    ${expenseListHtml(rec)}
+  `,true);
+}
+function updateUsherExpensePreview(recordId){
+  const rec=db.usherAttendance.find(function(x){ return x.id===recordId; });
+  const input=el('ueAmount'), out=el('uePreview'); if(!rec||!input||!out) return;
+  const entered=Number(input.value), amount=isFinite(entered)&&entered>0?entered:0;
+  const balance=netBalance(rec)-amount; out.textContent=money(balance);
+  out.className=balance<0?'financial-negative':'financial-net';
+}
+function saveUsherExpense(e,recordId){
+  if(e&&e.preventDefault)e.preventDefault();
+  const rec=db.usherAttendance.find(function(x){ return x.id===recordId; }); if(!rec){ toast('Service record not found.','err'); return; }
+  const details=String((el('ueDetails')||{}).value||'').trim();
+  const amount=Number((el('ueAmount')||{}).value);
+  if(!details){ toast('Please enter what the expense amount was used for.','err',4200); const f=el('ueDetails'); if(f)f.focus(); return; }
+  if(!isFinite(amount)||amount<=0){ toast('Please enter an expense amount greater than zero.','err',4200); const f=el('ueAmount'); if(f)f.focus(); return; }
+  rec.expenses=normaliseExpenses(rec.expenses);
+  rec.expenses.push({id:uid(),amount:amount,purpose:details,createdAt:nowStamp()});
+  rec.expenseTotal=expenseTotal(rec); rec.netBalance=recordOffering(rec)-rec.expenseTotal; rec.updatedAt=nowStamp(); rec._syncUpdatedAt=Date.now();
+  persist(); renderAll(); closeModal(); mgmtSyncNow('Expense added');
+  toast('Expense saved — the dashboard Total Offering now reflects the deduction.','ok',4400);
+}
+
 function duplicateUsherRecord(id){
   const src=db.usherAttendance.find(function(x){ return x.id===id; }); if(!src) return;
   const copy=clone(src); delete copy.id; copy.date=today(); copy.recordRef='US-'+new Date().getFullYear()+'-'+pad(db.usherAttendance.length+1,4); copy.status='Draft';
@@ -2854,6 +2923,7 @@ function usherView(id){
     '<div class="calc"><span class="muted">Attendance</span><b>'+num(x.total)+'</b><span class="muted">Gross offering</span><b>'+money(x.offeringTotal)+'</b><span class="muted">Expenses</span><b>'+money(expenseTotal(x))+'</b><span class="muted">Net balance</span><b class="'+(balance<0?'financial-negative':'financial-net')+'">'+money(balance)+'</b></div>'+
     '<div class="tablewrap compact" style="border:0;margin-top:6px">'+groups+'</div>'+expenseListHtml(x)+
     '<div class="actions" style="margin-top:14px"><button class="btn secondary" onclick="closeModal();openUsherAttendance(\''+id+'\')">Edit record</button>'+
+    usherExpenseButton(id)+
     '<button class="btn whatsapp" onclick="closeModal();sendWhatsAppReport(\'usher\',\''+id+'\')">Send to WhatsApp</button>'+
     '<button class="btn" onclick="closeModal();saveUsherPdf(\''+id+'\')">Save as PDF</button></div>',true);
 }
@@ -2929,6 +2999,7 @@ function renderUsherAttendance(){
       '<td>'+esc(x.headUsher||x.recordedBy||'—')+'</td>'+
       '<td><span class="status '+String(x.status||'Final').toLowerCase()+'">'+esc(x.status||'Final')+'</span></td>'+
       '<td><div class="row-actions">'+
+        usherExpenseRowButton(x.id)+
         iBtn('👁','View full ushers record',"usherView('"+x.id+"')")+
         iBtn('✎','Edit this record',"openUsherAttendance('"+x.id+"')")+
         iBtn('⧉','Duplicate for today',"duplicateUsherRecord('"+x.id+"')")+
@@ -4533,11 +4604,14 @@ function renderDashboard(){
   set('statMeetings',Object.keys(meetingMap).length);
   set('consolidatedMeetings',Object.keys(meetingMap).length);
   set('usherRecordsCount',db.usherAttendance.length);
-  const allFinancial=financialTotals(db.usherAttendance);
-  set('statOfferingTotal',money(allFinancial.offering));
+  const usherFinancial=financialTotals(db.usherAttendance), branchFinancial=financialTotals(branchOperations());
+  const allFinancial=financialTotals(allServiceRecords());
+  set('statOfferingTotal',money(allFinancial.net));
+  set('statGrossOffering',money(allFinancial.offering));
   set('statExpenseTotal',money(allFinancial.expenses));
-  set('statNetBalance',money(allFinancial.net));
-  const dashboardNet=el('statNetBalance'); if(dashboardNet) dashboardNet.className=allFinancial.net<0?'financial-negative':'financial-net';
+  set('dashUsherNet',money(usherFinancial.net)); set('dashBranchNet',money(branchFinancial.net)); set('dashBranchExpenses',money(branchFinancial.expenses));
+  const dashboardTotal=el('statOfferingTotal'); if(dashboardTotal) dashboardTotal.className=allFinancial.net<0?'financial-negative':'financial-net';
+  const offeringSub=el('statOfferingSub'); if(offeringSub) offeringSub.textContent='Ushers + branches • Gross '+money(allFinancial.offering)+' − expenses '+money(allFinancial.expenses);
   try{
     set('dashDeptMembers',(db.deptRegister||[]).filter(deptIsApproved).length);
     const dateD=today();
@@ -6404,8 +6478,25 @@ function adminDeleteBranch(id){
   if(!confirm(message))return;
   db.branches=db.branches.filter(function(x){return x.id!==id;});
   if(branchSelectedId===id)branchSelectedId='';
-  persist();renderAdminBranches();renderAdminBranchReports();branchRender();
+  persist();renderAdminBranches();renderAdminBranchReports();branchRender();renderDashboard();
   toast('Branch deleted. The removal will sync to connected devices.','ok',4500);
+}
+
+function adminEditBranchOperation(branchId,operationId){
+  if(!isMgmtAdmin()){ toast('Admin sign-in is required to edit branch reports.','err'); return; }
+  branchSelectedId=branchId; branchOperationForm(operationId);
+}
+function adminOpenBranchExpense(branchId,operationId){
+  if(!isMgmtAdmin()){ toast('Admin sign-in is required to manage branch expenses.','err'); return; }
+  branchSelectedId=branchId; openBranchExpense(branchId,operationId);
+}
+function adminDeleteBranchOperation(branchId,operationId){
+  if(!isMgmtAdmin()){ toast('Admin sign-in is required to delete branch reports.','err'); return; }
+  const b=branchById(branchId); if(!b)return;
+  if(!confirm('Delete this branch report?'))return;
+  b.operations=(b.operations||[]).filter(function(o){ return o.id!==operationId; });
+  branchTouch(b); persist(); renderAdminBranchReports(); branchRender(); renderDashboard();
+  toast('Branch report deleted.','ok');
 }
 
 function renderAdminBranchReports(){
@@ -6415,21 +6506,28 @@ function renderAdminBranchReports(){
   const rows=[];db.branches.forEach(function(b){(b.operations||[]).forEach(function(o){rows.push({branch:b,record:o});});});
   rows.sort(function(a,b){return String(b.record.date||'').localeCompare(String(a.record.date||''))||String(a.branch.name||'').localeCompare(String(b.branch.name||''));});
   const totalAttendance=rows.reduce(function(n,x){const o=x.record;return n+(Number(o.total)||Number(o.men||0)+Number(o.women||0)+Number(o.youth||0)+Number(o.children||0)+Number(o.visitors||0));},0);
-  const totalGiving=rows.reduce(function(n,x){return n+(Number(x.record.offering)||Number(x.record.offeringGeneral||0)+Number(x.record.offeringTithes||0)+Number(x.record.offeringBuilding||0)+Number(x.record.offeringWelfare||0)+Number(x.record.offeringSpecial||0));},0);
-  const sums='<div class="admin-stat-grid"><div class="admin-mini"><span>Branch meetings reported</span><b>'+rows.length+'</b></div><div class="admin-mini"><span>Total branch attendance</span><b>'+totalAttendance.toLocaleString()+'</b></div><div class="admin-mini"><span>Total branch giving</span><b>'+esc(money(totalGiving))+'</b></div></div>';
+  const branchFin=financialTotals(rows.map(function(x){return x.record;}));
+  const sums=`<div class="admin-stat-grid"><div class="admin-mini"><span>Branch meetings reported</span><b>${rows.length}</b></div><div class="admin-mini"><span>Total branch attendance</span><b>${totalAttendance.toLocaleString()}</b></div><div class="admin-mini"><span>Gross branch giving</span><b>${esc(money(branchFin.offering))}</b></div><div class="admin-mini"><span>Branch expenses</span><b>${esc(money(branchFin.expenses))}</b></div><div class="admin-mini"><span>Net branch balance</span><b>${esc(money(branchFin.net))}</b></div></div>`;
   if(!rows.length){box.innerHTML=sums+'<div class="empty">No branch meeting reports have been submitted. Branch pastors can add one from JCRGM Church Branches → Service &amp; operations.</div>';return;}
-  const table='<div class="tablewrap"><table><thead><tr><th>Meeting date</th><th>Branch / code</th><th>Meeting / service</th><th>Attendance breakdown</th><th>Total attendance</th><th>Decisions</th><th>Offering breakdown (ZMW)</th><th>Total offering</th><th>Notes</th></tr></thead><tbody>'+rows.map(function(x){
-    const b=x.branch,o=x.record;const att=Number(o.total)||Number(o.men||0)+Number(o.women||0)+Number(o.youth||0)+Number(o.children||0)+Number(o.visitors||0);
-    const offering=Number(o.offering)||Number(o.offeringGeneral||0)+Number(o.offeringTithes||0)+Number(o.offeringBuilding||0)+Number(o.offeringWelfare||0)+Number(o.offeringSpecial||0);
-    const parts=[['General',o.offeringGeneral],['Tithes',o.offeringTithes],['Building',o.offeringBuilding],['Welfare',o.offeringWelfare],['Special',o.offeringSpecial]].filter(function(p){return Number(p[1])>0;}).map(function(p){return p[0]+': '+money(p[1]);});
-    return '<tr><td>'+esc(o.date||'—')+'</td><td><b>'+esc(b.name||'')+'</b><br><span class="muted">'+esc(b.code||'')+'</span></td><td>'+esc(o.service||'Meeting')+'</td><td>M '+(Number(o.men)||0)+' · W '+(Number(o.women)||0)+' · Y '+(Number(o.youth)||0)+' · C '+(Number(o.children)||0)+' · V '+(Number(o.visitors)||0)+'</td><td><b>'+att.toLocaleString()+'</b></td><td>'+Number(o.decisions||0)+'</td><td>'+esc(parts.join(' · ')||'No category breakdown recorded')+'</td><td><b>'+esc(money(offering))+'</b></td><td>'+esc(o.notes||'')+'</td></tr>';
-  }).join('')+'</tbody></table></div>';
+  const table=`<div class="tablewrap"><table><thead><tr><th>Meeting date</th><th>Branch / code</th><th>Meeting / service</th><th>Attendance breakdown</th><th>Total attendance</th><th>Decisions</th><th>Offering breakdown (ZMW)</th><th>Gross / expenses / net</th><th>Notes</th><th class="no-print">Actions</th></tr></thead><tbody>`+
+    rows.map(function(x){
+      const b=x.branch,o=x.record;
+      const att=Number(o.total)||Number(o.men||0)+Number(o.women||0)+Number(o.youth||0)+Number(o.children||0)+Number(o.visitors||0);
+      const parts=[['General',o.offeringGeneral],['Tithes',o.offeringTithes],['Building',o.offeringBuilding],['Welfare',o.offeringWelfare],['Special',o.offeringSpecial]].filter(function(p){return Number(p[1])>0;}).map(function(p){return p[0]+': '+money(p[1]);});
+      const entries=expenseEntries(o).filter(function(e){return e.amount>0&&e.purpose;});
+      const expenseDetails=entries.length?entries.map(function(e){return '<div>• '+esc(e.purpose)+': <b>'+money(e.amount)+'</b></div>';}).join(''):'<span class="muted">No expenses recorded</span>';
+      return `<tr><td>${esc(o.date||'—')}</td><td><b>${esc(b.name||'')}</b><br><span class="muted">${esc(b.code||'')}</span></td><td>${esc(o.service||'Meeting')}</td><td>M ${Number(o.men)||0} · W ${Number(o.women)||0} · Y ${Number(o.youth)||0} · C ${Number(o.children)||0} · V ${Number(o.visitors)||0}</td><td><b>${att.toLocaleString()}</b></td><td>${Number(o.decisions||0)}</td><td>${esc(parts.join(' · ')||'No category breakdown recorded')}</td><td><b>Gross ${money(recordOffering(o))}</b><br><span class="muted">Expenses ${money(expenseTotal(o))} · Net ${money(netBalance(o))}</span>${expenseDetails}</td><td>${esc(o.notes||'')}</td><td class="no-print"><div class="actions"><button class="btn secondary small" type="button" onclick="adminEditBranchOperation('${b.id}','${o.id}')">Edit</button><button class="btn secondary small" type="button" onclick="adminOpenBranchExpense('${b.id}','${o.id}')">+ Add expense</button><button class="btn danger small" type="button" onclick="adminDeleteBranchOperation('${b.id}','${o.id}')">Delete</button></div></td></tr>`;
+    }).join('')+'</tbody></table></div>';
   box.innerHTML=sums+table;
 }
 function adminExportBranchReports(){
   if(!isMgmtAdmin()){toast('Admin sign-in is required to export branch reports.','err');return;}
-  const rows=[['Branch','Branch code','Date','Meeting / service','Men','Women','Youth','Children','Visitors','Total attendance','Decisions','General offering','Tithes','Building fund','Welfare','Special giving','Total offering ZMW','Notes']];
-  db.branches.forEach(function(b){(b.operations||[]).forEach(function(o){const total=Number(o.total)||Number(o.men||0)+Number(o.women||0)+Number(o.youth||0)+Number(o.children||0)+Number(o.visitors||0);const giving=Number(o.offering)||Number(o.offeringGeneral||0)+Number(o.offeringTithes||0)+Number(o.offeringBuilding||0)+Number(o.offeringWelfare||0)+Number(o.offeringSpecial||0);rows.push([b.name,b.code,o.date,o.service,o.men,o.women,o.youth,o.children,o.visitors,total,o.decisions,o.offeringGeneral,o.offeringTithes,o.offeringBuilding,o.offeringWelfare,o.offeringSpecial,giving,o.notes]);});});
+  const rows=[['Branch','Branch code','Date','Meeting / service','Men','Women','Youth','Children','Visitors','Total attendance','Decisions','General offering','Tithes','Building fund','Welfare','Special giving','Gross offering ZMW','Expenses ZMW','Net balance ZMW','Expense details','Notes']];
+  db.branches.forEach(function(b){(b.operations||[]).forEach(function(o){
+    const total=Number(o.total)||Number(o.men||0)+Number(o.women||0)+Number(o.youth||0)+Number(o.children||0)+Number(o.visitors||0);
+    const details=expenseEntries(o).filter(function(e){return e.amount>0&&e.purpose;}).map(function(e){return e.purpose+' ('+money(e.amount)+')';}).join('; ');
+    rows.push([b.name,b.code,o.date,o.service,o.men,o.women,o.youth,o.children,o.visitors,total,o.decisions,o.offeringGeneral,o.offeringTithes,o.offeringBuilding,o.offeringWelfare,o.offeringSpecial,recordOffering(o),expenseTotal(o),netBalance(o),details,o.notes]);
+  });});
   branchCsv(rows,'jcrgm-all-branch-meeting-reports-'+today()+'.csv');
 }
 
@@ -6487,9 +6585,21 @@ function branchRender(){
   } else {
     const b=branchById(branchSelectedId)||db.branches[0];
     if(!b) body='<div class="card empty">Register a branch first to record services and branch operations.</div>';
-    else {branchSelectedId=b.id; body='<div class="card"><div class="toolbar"><div><h3 style="margin:0">📊 '+esc(b.name)+' — service & operations log</h3><div class="sub muted">'+(b.kind==='sop'?'Submit dated SOP church service reports, attendance, giving totals and follow-up actions.':'Submit dated branch service summaries, attendance, giving totals and follow-up actions.')+'</div></div><div class="actions"><button class="btn" type="button" onclick="branchOperationForm()">＋ Add service / report</button><button class="btn secondary" type="button" onclick="branchExportOps()">⬇ Export reports</button><button class="btn secondary" type="button" onclick="branchExportOpsPdf()">🖨 Reports PDF</button></div></div><div class="tablewrap"><table><thead><tr><th>Date / service</th><th>Attendance</th><th>Decisions</th><th>Offering (ZMW)</th><th>Prayer / follow-up notes</th><th class="no-print">Actions</th></tr></thead><tbody>';
+    else {
+      branchSelectedId=b.id;
       const ops=(b.operations||[]).slice().sort(function(x,y){return String(y.date||'').localeCompare(String(x.date||''));});
-      body+=(ops.length?ops.map(function(o){return '<tr><td><b>'+esc(o.date||'')+'</b><br>'+esc(o.service||'Service')+'</td><td>'+esc(o.total||0)+'<br><span class="muted">M '+esc(o.men||0)+' · W '+esc(o.women||0)+' · Y '+esc(o.youth||0)+' · C '+esc(o.children||0)+' · V '+esc(o.visitors||0)+'</span></td><td>'+esc(o.decisions||0)+'</td><td><b>'+esc(money(Number(o.offering)||Number(o.offeringGeneral||0)+Number(o.offeringTithes||0)+Number(o.offeringBuilding||0)+Number(o.offeringWelfare||0)+Number(o.offeringSpecial||0)))+'</b><br><span class="muted">General '+esc(money(o.offeringGeneral||0))+' · Tithes '+esc(money(o.offeringTithes||0))+' · Building '+esc(money(o.offeringBuilding||0))+' · Welfare '+esc(money(o.offeringWelfare||0))+' · Special '+esc(money(o.offeringSpecial||0))+'</span></td><td>'+esc(o.notes||'')+'</td><td class="no-print"><button class="btn danger small" type="button" onclick="branchDeleteOperation(\''+o.id+'\')">Delete</button></td></tr>';}).join(''):'<tr><td colspan="6" class="empty">No service reports submitted yet.</td></tr>')+'</tbody></table></div><div class="sub muted" style="margin-top:12px">Record only totals and operational notes necessary for church oversight. Keep sensitive care information in an approved secure system.</div></div>';
+      const branchFin=financialTotals(ops);
+      const expenseDetails=function(o){
+        const entries=expenseEntries(o).filter(function(e){return e.amount>0&&e.purpose;});
+        return entries.length?entries.map(function(e){return '<div style="margin-top:5px">• '+esc(e.purpose)+': <b>'+money(e.amount)+'</b></div>';}).join(''):'<span class="muted">No expenses recorded</span>';
+      };
+      body='<div class="card"><div class="toolbar"><div><h3 style="margin:0">📊 '+esc(b.name)+' — service & operations log</h3><div class="sub muted">'+(b.kind==='sop'?'Submit dated SOP church service reports, attendance, giving totals, expenses and follow-up actions.':'Submit dated branch service summaries, attendance, giving totals, expenses and follow-up actions.')+'</div></div><div class="actions"><button class="btn" type="button" onclick="branchOperationForm()">＋ Add service / report</button><button class="btn secondary" type="button" onclick="branchExportOps()">⬇ Export reports</button><button class="btn secondary" type="button" onclick="branchExportOpsPdf()">🖨 Reports PDF</button></div></div>'+
+        '<div class="stat-grid" style="margin:14px 0"><div class="stat"><div class="stat-label">Gross branch offering</div><div class="stat-value">'+money(branchFin.offering)+'</div><div class="stat-sub">Before expenses</div></div><div class="stat"><div class="stat-label">Branch expenses</div><div class="stat-value">'+money(branchFin.expenses)+'</div><div class="stat-sub">Deducted from offerings</div></div><div class="stat"><div class="stat-label">Net branch balance</div><div class="stat-value '+(branchFin.net<0?'financial-negative':'financial-net')+'">'+money(branchFin.net)+'</div><div class="stat-sub">Gross offering − expenses</div></div></div>'+
+        '<div class="tablewrap"><table><thead><tr><th>Date / service</th><th>Attendance</th><th>Decisions</th><th>Offering / expenses</th><th>Prayer / follow-up notes</th><th class="no-print">Actions</th></tr></thead><tbody>';
+      body+=(ops.length?ops.map(function(o){
+        const gross=recordOffering(o), expenses=expenseTotal(o), balance=netBalance(o);
+        return '<tr><td><b>'+esc(o.date||'')+'</b><br>'+esc(o.service||'Service')+'</td><td>'+esc(o.total||0)+'<br><span class="muted">M '+esc(o.men||0)+' · W '+esc(o.women||0)+' · Y '+esc(o.youth||0)+' · C '+esc(o.children||0)+' · V '+esc(o.visitors||0)+'</span></td><td>'+esc(o.decisions||0)+'</td><td><b>Gross '+money(gross)+'</b><br><span class="muted">Expenses '+money(expenses)+' · Net '+money(balance)+'</span>'+expenseDetails(o)+'</td><td>'+esc(o.notes||'')+'</td><td class="no-print"><div class="actions"><button class="btn secondary small" type="button" onclick="branchOperationForm(\''+o.id+'\')">Edit</button><button class="btn secondary small" type="button" onclick="openBranchExpense(\''+b.id+'\',\''+o.id+'\')">+ Add expense</button><button class="btn danger small" type="button" onclick="branchDeleteOperation(\''+o.id+'\')">Delete</button></div></td></tr>';
+      }).join(''):'<tr><td colspan="6" class="empty">No service reports submitted yet.</td></tr>')+'</tbody></table></div><div class="sub muted" style="margin-top:12px">Use <b>+ Add expense</b> on a saved report to enter the amount and what it was used for. Expenses and net balances are included in the dashboard and exports. Record only totals and operational notes necessary for church oversight; keep sensitive care information in an approved secure system.</div></div>';
     }
   }
   root.innerHTML=stats+tabs+cloud+body;
@@ -6514,17 +6624,148 @@ function branchDelete(id){adminDeleteBranch(id);}
 function branchMemberForm(id){const b=branchById(branchSelectedId);if(!b)return;const m=id?(b.members||[]).find(function(x){return x.id===id;}):null;window.__branchMemberPhoto=m?m.photo||'':'';const v=function(k){return esc(m&&m[k]||'');};modal('<h3>'+(m?'✎ Edit branch member':'👥 Register new branch member')+'</h3><p class="muted">Member record for <b>'+esc(b.name)+'</b>.</p><form onsubmit="branchSaveMember(event,\''+(m?m.id:'')+'\')"><div class="form"><div><label>Full name *</label><input id="bm_name" required value="'+v('name')+'"></div><div><label>Membership number</label><input id="bm_no" value="'+v('memberNo')+'" placeholder="Assigned by the church office"></div><div><label>Phone / WhatsApp</label><input id="bm_phone" type="tel" value="'+v('phone')+'"></div><div><label>Email</label><input id="bm_email" type="email" value="'+v('email')+'"></div><div><label>Gender</label><select id="bm_gender"><option value="">Select…</option><option '+(m&&m.gender==='Male'?'selected':'')+'>Male</option><option '+(m&&m.gender==='Female'?'selected':'')+'>Female</option><option '+(m&&m.gender==='Prefer not to say'?'selected':'')+'>Prefer not to say</option></select></div><div><label>Date joined</label><input id="bm_joined" type="date" value="'+v('joined')+'"></div><div><label>Ministry / department</label><input id="bm_ministry" value="'+v('ministry')+'"></div><div><label>Member status</label><select id="bm_status"><option '+(!m||m.status==='Active'?'selected':'')+'>Active</option><option '+(m&&m.status==='Visiting'?'selected':'')+'>Visiting</option><option '+(m&&m.status==='Transferred'?'selected':'')+'>Transferred</option><option '+(m&&m.status==='Inactive'?'selected':'')+'>Inactive</option></select></div><div><label>Residential address / community</label><input id="bm_address" value="'+v('address')+'"></div><div><label>Emergency contact (name & phone)</label><input id="bm_emergency" value="'+v('emergency')+'"></div><div><label>ID document type (optional)</label><input id="bm_idType" value="'+v('idType')+'" placeholder="NRC, National ID, Passport, or local name"></div><div><label>ID number (optional)</label><input id="bm_idNumber" value="'+v('idNumber')+'" autocomplete="off"></div><div><label>Photo</label><input type="file" accept="image/*" onchange="branchImageChange(this,\'bm_preview\',\'__branchMemberPhoto\')"><img id="bm_preview" class="branch-pastor-preview" alt="Member photo preview" src="'+esc(window.__branchMemberPhoto)+'" style="display:'+(window.__branchMemberPhoto?'block':'none')+'"></div><div><label>Pastoral / follow-up notes</label><textarea id="bm_notes" rows="3">'+v('notes')+'</textarea></div></div><div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn secondary" type="button" onclick="closeModal()">Cancel</button><button class="btn" type="submit">Save member</button></div></form>');}
 function branchSaveMember(e,id){e.preventDefault();const b=branchById(branchSelectedId);if(!b)return;const old=(b.members||[]).find(function(x){return x.id===id;});const g=function(k){return (el('bm_'+k)&&el('bm_'+k).value||'').trim();};const m=old||{id:uid(),createdAt:new Date().toISOString()};Object.assign(m,{name:g('name'),memberNo:g('no'),phone:g('phone'),email:g('email'),gender:g('gender'),joined:g('joined')||today(),ministry:g('ministry'),status:g('status'),address:g('address'),emergency:g('emergency'),idType:g('idType'),idNumber:g('idNumber'),photo:window.__branchMemberPhoto||'',notes:g('notes')});if(!old){if(!Array.isArray(b.members))b.members=[];b.members.push(m);}branchTouch(b);persist();closeModal();branchRender();toast(old?'Member record updated.':'New branch member registered.','ok');}
 function branchDeleteMember(id){const b=branchById(branchSelectedId);if(!b||!confirm('Delete this member record from '+b.name+'?'))return;b.members=(b.members||[]).filter(function(m){return m.id!==id;});branchTouch(b);persist();branchRender();}
-function branchOperationForm(){const b=branchById(branchSelectedId);if(!b)return;modal('<h3>📊 Add branch service / operations report</h3><p class="muted">Submit one dated report for every meeting at '+esc(b.name)+'. Attendance and offering totals calculate automatically from the entries below.</p><form onsubmit="branchSaveOperation(event)"><div class="form"><div><label>Service / activity date *</label><input id="bo_date" type="date" required value="'+today()+'"></div><div><label>Service / activity type</label><input id="bo_service" required placeholder="Sunday service, youth meeting…"></div><div><label>Men present</label><input id="bo_men" type="number" min="0" value="0" oninput="branchCalcAttendance()"></div><div><label>Women present</label><input id="bo_women" type="number" min="0" value="0" oninput="branchCalcAttendance()"></div><div><label>Youth present</label><input id="bo_youth" type="number" min="0" value="0" oninput="branchCalcAttendance()"></div><div><label>Children present</label><input id="bo_children" type="number" min="0" value="0" oninput="branchCalcAttendance()"></div><div><label>Visitors present</label><input id="bo_visitors" type="number" min="0" value="0" oninput="branchCalcAttendance()"></div><div><label>Total attendance (calculated)</label><input id="bo_total" type="number" min="0" value="0" readonly aria-readonly="true"></div><div><label>New decisions / commitments</label><input id="bo_decisions" type="number" min="0" value="0"></div><div><label>General offering (ZMW)</label><input id="bo_offeringGeneral" type="number" min="0" step="0.01" value="0" oninput="branchCalcOffering()"></div><div><label>Tithes (ZMW)</label><input id="bo_offeringTithes" type="number" min="0" step="0.01" value="0" oninput="branchCalcOffering()"></div><div><label>Building fund (ZMW)</label><input id="bo_offeringBuilding" type="number" min="0" step="0.01" value="0" oninput="branchCalcOffering()"></div><div><label>Welfare fund (ZMW)</label><input id="bo_offeringWelfare" type="number" min="0" step="0.01" value="0" oninput="branchCalcOffering()"></div><div><label>Special giving / vows (ZMW)</label><input id="bo_offeringSpecial" type="number" min="0" step="0.01" value="0" oninput="branchCalcOffering()"></div><div><label>Total offering / giving (ZMW, calculated)</label><input id="bo_offering" type="number" min="0" step="0.01" value="0" readonly aria-readonly="true"></div><div><label>Operational / prayer / follow-up notes</label><textarea id="bo_notes" rows="4" placeholder="Non-sensitive summary, actions due and responsible person"></textarea></div></div><p class="muted">Do not place confidential counseling details or children’s sensitive information in this general operations log.</p><div class="actions" style="justify-content:flex-end"><button class="btn secondary" type="button" onclick="closeModal()">Cancel</button><button class="btn" type="submit">Save report</button></div></form>');}
+function branchExpenseListHtml(operation,branchId){
+  const rows=expenseEntries(operation).filter(function(e){ return e.amount>0&&e.purpose; });
+  return `<div class="expense-panel" style="padding:12px;margin-top:12px"><h4 style="margin:0 0 8px">Expense panel</h4>`+
+    (rows.length?`<div class="tablewrap compact"><table style="min-width:0"><thead><tr><th>Amount</th><th>What it was used for</th><th class="no-print">Actions</th></tr></thead><tbody>${rows.map(function(e){
+      return `<tr><td class="num"><b>${money(e.amount)}</b></td><td>${esc(e.purpose)}</td><td class="no-print"><div class="actions"><button class="btn secondary small" type="button" onclick="openBranchExpense('${branchId}','${operation.id}','${e.id}')">Edit</button><button class="btn danger small" type="button" onclick="deleteBranchExpense('${branchId}','${operation.id}','${e.id}')">Remove</button></div></td></tr>`;
+    }).join('')}</tbody></table></div>`:'<p class="muted" style="margin:0">No expenses recorded for this branch report.</p>')+
+    `<div class="actions" style="margin-top:10px"><button class="btn secondary small" type="button" onclick="openBranchExpense('${branchId}','${operation.id}')">+ Add expense</button><span class="expense-total">Expenses: ${money(expenseTotal(operation))} • Net balance: ${money(netBalance(operation))}</span></div></div>`;
+}
+function openBranchExpense(branchId,operationId,expenseId){
+  const b=branchById(branchId); if(!b){ toast('Branch not found.','err'); return; }
+  const operation=(b.operations||[]).find(function(o){ return o.id===operationId; });
+  if(!operation){ toast('Branch report not found.','err'); return; }
+  operation.expenses=normaliseExpenses(operation.expenses);
+  const old=expenseId?operation.expenses.find(function(e){ return e.id===expenseId; }):null;
+  if(expenseId&&!old){ toast('Expense not found.','err'); return; }
+  const balance=netBalance(operation);
+  modal(`
+    <h3 style="padding-right:36px">${old?'✎ Edit':' + Add'} expense</h3>
+    <p class="muted"><b>${esc(b.name||'Branch')}</b> — ${esc(fmtDate(operation.date))} • ${esc(operation.service||'Service')}<br>Enter the expense details and amount. It will be deducted from this branch report and the dashboard’s Total Offering.</p>
+    <div class="calc"><span class="muted">Gross offering</span><b>${money(recordOffering(operation))}</b><span class="muted">Existing expenses</span><b>${money(expenseTotal(operation))}</b><span class="muted">Current balance</span><b>${money(balance)}</b></div>
+    <form id="branchExpenseForm" onsubmit="saveBranchExpense(event,'${branchId}','${operation.id}','${old?old.id:''}')">
+      <div class="form" style="margin-top:14px">
+        <div class="full"><label for="beDetails">Expense details *</label><textarea id="beDetails" required rows="3" placeholder="e.g. Sound equipment, transport, refreshments">${esc(old?old.purpose:'')}</textarea></div>
+        <div><label for="beAmount">Amount (${esc(db.settings.currency||'ZMW')}) *</label><input id="beAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required placeholder="0.00" value="${old?esc(old.amount):''}" oninput="updateBranchExpensePreview('${branchId}','${operation.id}','${old?old.id:''}')"></div>
+      </div>
+      <div class="calc" style="margin-top:12px"><span class="muted">Balance after this expense</span><b id="bePreview">${money(balance-(old?num(old.amount):0))}</b></div>
+      <div class="actions" style="margin-top:14px"><button class="btn success" type="submit">${old?'Save changes':'Save expense'}</button><button class="btn secondary" type="button" onclick="closeModal()">Cancel</button></div>
+    </form>
+    ${branchExpenseListHtml(operation,branchId)}
+  `,true);
+  updateBranchExpensePreview(branchId,operationId,old?old.id:'');
+}
+function updateBranchExpensePreview(branchId,operationId,expenseId){
+  const b=branchById(branchId); if(!b)return;
+  const operation=(b.operations||[]).find(function(o){ return o.id===operationId; }); if(!operation)return;
+  const old=expenseId?(operation.expenses||[]).find(function(e){ return e.id===expenseId; }):null;
+  const input=el('beAmount'),out=el('bePreview'); if(!input||!out)return;
+  const entered=Number(input.value),amount=isFinite(entered)&&entered>0?entered:0;
+  const balance=netBalance(operation)+(old?num(old.amount):0)-amount;
+  out.textContent=money(balance); out.className=balance<0?'financial-negative':'financial-net';
+}
+function saveBranchExpense(e,branchId,operationId,expenseId){
+  if(e&&e.preventDefault)e.preventDefault();
+  const b=branchById(branchId); if(!b){ toast('Branch not found.','err'); return; }
+  const operation=(b.operations||[]).find(function(o){ return o.id===operationId; }); if(!operation){ toast('Branch report not found.','err'); return; }
+  operation.expenses=normaliseExpenses(operation.expenses);
+  const old=expenseId?operation.expenses.find(function(x){ return x.id===expenseId; }):null;
+  if(expenseId&&!old){ toast('Expense not found.','err'); return; }
+  const details=String((el('beDetails')||{}).value||'').trim(),amount=Number((el('beAmount')||{}).value);
+  if(!details){ toast('Please enter what the expense amount was used for.','err',4200); const f=el('beDetails');if(f)f.focus();return; }
+  if(!isFinite(amount)||amount<=0){ toast('Please enter an expense amount greater than zero.','err',4200); const f=el('beAmount');if(f)f.focus();return; }
+  if(old){ Object.assign(old,{amount:amount,purpose:details,updatedAt:nowStamp()}); }
+  else operation.expenses.push({id:uid(),amount:amount,purpose:details,createdAt:nowStamp()});
+  operation.expenseTotal=expenseTotal(operation); operation.netBalance=recordOffering(operation)-operation.expenseTotal; operation.updatedAt=nowStamp();
+  branchTouch(b); persist(); renderAll(); closeModal();
+  if(current&&current.page==='admin')renderAdminBranchReports();
+  mgmtSyncNow('Branch expense saved');
+  toast('Branch expense saved — the dashboard Total Offering now reflects the deduction.','ok',4400);
+}
+function deleteBranchExpense(branchId,operationId,expenseId){
+  const b=branchById(branchId); if(!b)return;
+  const operation=(b.operations||[]).find(function(o){ return o.id===operationId; }); if(!operation)return;
+  operation.expenses=normaliseExpenses(operation.expenses);
+  if(!operation.expenses.some(function(e){ return e.id===expenseId; })){ toast('Expense not found.','err'); return; }
+  if(!confirm('Remove this expense from the branch report?'))return;
+  operation.expenses=operation.expenses.filter(function(e){ return e.id!==expenseId; });
+  operation.expenseTotal=expenseTotal(operation); operation.netBalance=recordOffering(operation)-operation.expenseTotal; operation.updatedAt=nowStamp();
+  branchTouch(b); persist(); renderAll(); closeModal();
+  if(current&&current.page==='admin')renderAdminBranchReports();
+  mgmtSyncNow('Branch expense removed'); toast('Branch expense removed and balances updated.','ok',3600);
+}
+
+function branchOperationForm(id){
+  const b=branchById(branchSelectedId); if(!b)return;
+  const old=id?(b.operations||[]).find(function(o){ return o.id===id; }):null;
+  if(id&&!old){ toast('Branch report not found.','err'); return; }
+  const v=function(k,def){
+    const value=old&&old[k]!==undefined&&old[k]!==null?old[k]:(def===undefined?'':def);
+    return esc(value);
+  };
+  modal(`
+    <h3>${old?'✎ Edit':'📊 Add'} branch service / operations report</h3>
+    <p class="muted">${old?'Update':'Submit'} one dated report for every meeting at <b>${esc(b.name)}</b>. Attendance and offering totals calculate automatically from the entries below.</p>
+    <form onsubmit="branchSaveOperation(event,'${old?old.id:''}')">
+      <div class="form">
+        <div><label>Service / activity date *</label><input id="bo_date" type="date" required value="${v('date',today())}"></div>
+        <div><label>Service / activity type *</label><input id="bo_service" required placeholder="Sunday service, youth meeting…" value="${v('service','')}"></div>
+        <div><label>Men present</label><input id="bo_men" type="number" min="0" value="${v('men',0)}" oninput="branchCalcAttendance()"></div>
+        <div><label>Women present</label><input id="bo_women" type="number" min="0" value="${v('women',0)}" oninput="branchCalcAttendance()"></div>
+        <div><label>Youth present</label><input id="bo_youth" type="number" min="0" value="${v('youth',0)}" oninput="branchCalcAttendance()"></div>
+        <div><label>Children present</label><input id="bo_children" type="number" min="0" value="${v('children',0)}" oninput="branchCalcAttendance()"></div>
+        <div><label>Visitors present</label><input id="bo_visitors" type="number" min="0" value="${v('visitors',0)}" oninput="branchCalcAttendance()"></div>
+        <div><label>Total attendance (calculated)</label><input id="bo_total" type="number" min="0" value="${v('total',0)}" readonly aria-readonly="true"></div>
+        <div><label>New decisions / commitments</label><input id="bo_decisions" type="number" min="0" value="${v('decisions',0)}"></div>
+        <div><label>General offering (ZMW)</label><input id="bo_offeringGeneral" type="number" min="0" step="0.01" value="${v('offeringGeneral',0)}" oninput="branchCalcOffering()"></div>
+        <div><label>Tithes (ZMW)</label><input id="bo_offeringTithes" type="number" min="0" step="0.01" value="${v('offeringTithes',0)}" oninput="branchCalcOffering()"></div>
+        <div><label>Building fund (ZMW)</label><input id="bo_offeringBuilding" type="number" min="0" step="0.01" value="${v('offeringBuilding',0)}" oninput="branchCalcOffering()"></div>
+        <div><label>Welfare fund (ZMW)</label><input id="bo_offeringWelfare" type="number" min="0" step="0.01" value="${v('offeringWelfare',0)}" oninput="branchCalcOffering()"></div>
+        <div><label>Special giving / vows (ZMW)</label><input id="bo_offeringSpecial" type="number" min="0" step="0.01" value="${v('offeringSpecial',0)}" oninput="branchCalcOffering()"></div>
+        <div><label>Total offering / giving (ZMW, calculated)</label><input id="bo_offering" type="number" min="0" step="0.01" value="${v('offering',0)}" readonly aria-readonly="true"></div>
+        <div class="full"><label>Operational / prayer / follow-up notes</label><textarea id="bo_notes" rows="4" placeholder="Non-sensitive summary, actions due and responsible person">${v('notes','')}</textarea></div>
+      </div>
+      ${old?expenseListHtml(old):'<div class="full muted">Save the report first, then use + Add expense on its row to manage expenses.</div>'}
+      <p class="muted">Do not place confidential counseling details or children’s sensitive information in this general operations log.</p>
+      <div class="actions" style="justify-content:flex-end"><button class="btn secondary" type="button" onclick="closeModal()">Cancel</button><button class="btn" type="submit">${old?'Save changes':'Save report'}</button></div>
+    </form>
+  `);
+  branchCalcAttendance(); branchCalcOffering();
+}
 function branchCalcAttendance(){const sum=['men','women','youth','children','visitors'].reduce(function(n,k){return n+(Number(el('bo_'+k)&&el('bo_'+k).value)||0);},0);if(el('bo_total'))el('bo_total').value=sum;}
 function branchCalcOffering(){const sum=['offeringGeneral','offeringTithes','offeringBuilding','offeringWelfare','offeringSpecial'].reduce(function(n,k){return n+(Number(el('bo_'+k)&&el('bo_'+k).value)||0);},0);if(el('bo_offering'))el('bo_offering').value=sum.toFixed(2);}
-function branchSaveOperation(e){e.preventDefault();const b=branchById(branchSelectedId);if(!b)return;const g=function(k){return (el('bo_'+k)&&el('bo_'+k).value||'').trim();};const o={id:uid(),date:g('date'),service:g('service'),men:+g('men')||0,women:+g('women')||0,youth:+g('youth')||0,children:+g('children')||0,visitors:+g('visitors')||0,decisions:+g('decisions')||0,offeringGeneral:+g('offeringGeneral')||0,offeringTithes:+g('offeringTithes')||0,offeringBuilding:+g('offeringBuilding')||0,offeringWelfare:+g('offeringWelfare')||0,offeringSpecial:+g('offeringSpecial')||0,notes:g('notes'),submittedAt:new Date().toISOString()};o.total=o.men+o.women+o.youth+o.children+o.visitors;o.offering=o.offeringGeneral+o.offeringTithes+o.offeringBuilding+o.offeringWelfare+o.offeringSpecial;if(!Array.isArray(b.operations))b.operations=[];b.operations.push(o);branchTouch(b);persist();closeModal();branchRender();toast('Branch meeting attendance and offering report saved.','ok');}
-function branchDeleteOperation(id){const b=branchById(branchSelectedId);if(!b||!confirm('Delete this branch report?'))return;b.operations=(b.operations||[]).filter(function(o){return o.id!==id;});branchTouch(b);persist();branchRender();}
+function branchSaveOperation(e,id){
+  e.preventDefault();
+  const b=branchById(branchSelectedId); if(!b)return;
+  const old=id?(b.operations||[]).find(function(o){ return o.id===id; }):null;
+  if(id&&!old){ toast('Branch report not found.','err'); return; }
+  const g=function(k){ return (el('bo_'+k)&&el('bo_'+k).value||'').trim(); };
+  const o=old||{id:uid(),createdAt:new Date().toISOString()};
+  Object.assign(o,{
+    date:g('date'),service:g('service'),men:+g('men')||0,women:+g('women')||0,youth:+g('youth')||0,
+    children:+g('children')||0,visitors:+g('visitors')||0,decisions:+g('decisions')||0,
+    offeringGeneral:+g('offeringGeneral')||0,offeringTithes:+g('offeringTithes')||0,
+    offeringBuilding:+g('offeringBuilding')||0,offeringWelfare:+g('offeringWelfare')||0,
+    offeringSpecial:+g('offeringSpecial')||0,notes:g('notes')
+  });
+  o.total=o.men+o.women+o.youth+o.children+o.visitors;
+  o.offering=o.offeringGeneral+o.offeringTithes+o.offeringBuilding+o.offeringWelfare+o.offeringSpecial;
+  o.expenses=normaliseExpenses(o.expenses); o.expenseTotal=expenseTotal(o); o.netBalance=recordOffering(o)-o.expenseTotal;
+  o.submittedAt=old&&old.submittedAt?old.submittedAt:new Date().toISOString(); o.updatedAt=new Date().toISOString();
+  if(!Array.isArray(b.operations))b.operations=[];
+  if(!old)b.operations.push(o);
+  branchTouch(b); persist(); closeModal(); branchRender(); renderDashboard();
+  if(current&&current.page==='admin')renderAdminBranchReports();
+  toast(old?'Branch report updated.':'Branch meeting attendance and offering report saved.','ok');
+}
+function branchDeleteOperation(id){const b=branchById(branchSelectedId);if(!b||!confirm('Delete this branch report?'))return;b.operations=(b.operations||[]).filter(function(o){return o.id!==id;});branchTouch(b);persist();branchRender();renderDashboard();}
 function branchDownload(filename,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:type||'text/plain'}));a.download=filename;a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);}
 function branchExport(){branchDownload('jcrgm-branch-backup-'+today()+'.json',JSON.stringify({exportedAt:new Date().toISOString(),branches:db.branches},null,2),'application/json');}
 function branchExportSop(){branchDownload('jcrgm-sop-churches-backup-'+today()+'.json',JSON.stringify({exportedAt:new Date().toISOString(),branches:db.branches.filter(function(b){return b.kind==='sop';})},null,2),'application/json');}
 function branchCsv(rows,filename){const q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"';};branchDownload(filename,rows.map(function(r){return r.map(q).join(',');}).join('\r\n'),'text/csv;charset=utf-8');}
 function branchExportMembers(){const b=branchById(branchSelectedId);if(!b)return;branchCsv([['Branch','Name','Member No','Phone','Email','Gender','ID document type','ID number','Joined','Ministry','Status','Address','Emergency Contact']].concat((b.members||[]).map(function(m){return [b.name,m.name,m.memberNo,m.phone,m.email,m.gender,m.idType,m.idNumber,m.joined,m.ministry,m.status,m.address,m.emergency];})), 'jcrgm-'+(b.code||'branch')+'-members.csv');}
-function branchExportOps(){const b=branchById(branchSelectedId);if(!b)return;branchCsv([['Branch','Date','Service','Men','Women','Youth','Children','Visitors','Total','Decisions','Offering ZMW','Notes']].concat((b.operations||[]).map(function(o){return [b.name,o.date,o.service,o.men,o.women,o.youth,o.children,o.visitors,o.total,o.decisions,o.offering,o.notes];})), 'jcrgm-'+(b.code||'branch')+'-reports.csv');}
+function branchExportOps(){const b=branchById(branchSelectedId);if(!b)return;branchCsv([['Branch','Date','Service','Men','Women','Youth','Children','Visitors','Total','Decisions','Gross offering ZMW','Expenses ZMW','Net balance ZMW','Expense details','Notes']].concat((b.operations||[]).map(function(o){return [b.name,o.date,o.service,o.men,o.women,o.youth,o.children,o.visitors,o.total,o.decisions,recordOffering(o),expenseTotal(o),netBalance(o),expenseEntries(o).filter(function(e){return e.amount>0&&e.purpose;}).map(function(e){return e.purpose+' ('+money(e.amount)+')';}).join('; '),o.notes];})), 'jcrgm-'+(b.code||'branch')+'-reports.csv');}
 function branchPdfSheetEl(){
   let sh=el('branchPdfSheet');
   if(!sh){ sh=document.createElement('div'); sh.id='branchPdfSheet'; document.body.appendChild(sh); }
@@ -6551,11 +6792,12 @@ function branchPdfMembersTable(b){
 function branchPdfOpsTable(b){
   const ops=(b.operations||[]).slice().sort(function(x,y){return String(y.date||'').localeCompare(String(x.date||''));});
   if(!ops.length) return '<p class="muted">No service reports submitted yet.</p>';
-  return '<table><thead><tr><th>Date / Service</th><th>Attendance</th><th>Decisions</th><th>Offering (ZMW)</th><th>Notes</th></tr></thead><tbody>'+
+  return '<table><thead><tr><th>Date / Service</th><th>Attendance</th><th>Decisions</th><th>Gross offering (ZMW)</th><th>Expenses (ZMW)</th><th>Net balance (ZMW)</th><th>Expense details</th><th>Notes</th></tr></thead><tbody>'+
     ops.map(function(o){
       const total=Number(o.total)||Number(o.men||0)+Number(o.women||0)+Number(o.youth||0)+Number(o.children||0)+Number(o.visitors||0);
-      const offering=Number(o.offering)||Number(o.offeringGeneral||0)+Number(o.offeringTithes||0)+Number(o.offeringBuilding||0)+Number(o.offeringWelfare||0)+Number(o.offeringSpecial||0);
-      return '<tr><td><b>'+esc(o.date||'—')+'</b><br>'+esc(o.service||'Service')+'</td><td>Men '+esc(o.men||0)+' · Women '+esc(o.women||0)+' · Youth '+esc(o.youth||0)+' · Children '+esc(o.children||0)+' · Visitors '+esc(o.visitors||0)+'<br><b>Total: '+total+'</b></td><td>'+esc(o.decisions||0)+'</td><td><b>'+offering.toLocaleString()+'</b></td><td>'+esc(o.notes||'—')+'</td></tr>';
+      const entries=expenseEntries(o).filter(function(e){return e.amount>0&&e.purpose;});
+      const details=entries.length?entries.map(function(e){return esc(e.purpose)+': '+money(e.amount);}).join('<br>'):'—';
+      return '<tr><td><b>'+esc(o.date||'—')+'</b><br>'+esc(o.service||'Service')+'</td><td>Men '+esc(o.men||0)+' · Women '+esc(o.women||0)+' · Youth '+esc(o.youth||0)+' · Children '+esc(o.children||0)+' · Visitors '+esc(o.visitors||0)+'<br><b>Total: '+total+'</b></td><td>'+esc(o.decisions||0)+'</td><td><b>'+money(recordOffering(o))+'</b></td><td>'+money(expenseTotal(o))+'</td><td><b>'+money(netBalance(o))+'</b></td><td>'+details+'</td><td>'+esc(o.notes||'—')+'</td></tr>';
     }).join('')+'</tbody></table>';
 }
 function branchPdfChurchDetail(b,isSop){
@@ -6605,9 +6847,10 @@ function branchExportOpsPdf(){
   const isSop=b.kind==='sop';
   const ops=b.operations||[];
   const totalAtt=ops.reduce(function(n,o){return n+(Number(o.total)||Number(o.men||0)+Number(o.women||0)+Number(o.youth||0)+Number(o.children||0)+Number(o.visitors||0));},0);
-  const totalOff=ops.reduce(function(n,o){return n+(Number(o.offering)||Number(o.offeringGeneral||0)+Number(o.offeringTithes||0)+Number(o.offeringBuilding||0)+Number(o.offeringWelfare||0)+Number(o.offeringSpecial||0));},0);
+  const financial=financialTotals(ops);
+  const totalOff=financial.offering;
   let html='<h1>'+esc(b.name)+' — Service &amp; Operations Reports</h1>';
-  html+='<p class="bp-meta">'+esc(b.code||'No code')+' • '+esc(b.status||'Pending')+(isSop?' • Sons of the Prophet (SOP)':'')+' • '+ops.length+' report'+(ops.length===1?'':'s')+' • Total attendance: '+totalAtt.toLocaleString()+' • Total offering: ZMW '+totalOff.toLocaleString()+' • Generated '+esc(new Date().toLocaleString())+'</p>';
+  html+='<p class="bp-meta">'+esc(b.code||'No code')+' • '+esc(b.status||'Pending')+(isSop?' • Sons of the Prophet (SOP)':'')+' • '+ops.length+' report'+(ops.length===1?'':'s')+' • Total attendance: '+totalAtt.toLocaleString()+' • Gross offering: '+money(totalOff)+' • Expenses: '+money(financial.expenses)+' • Net balance: '+money(financial.net)+' • Generated '+esc(new Date().toLocaleString())+'</p>';
   html+=branchPdfOpsTable(b);
   html+='<p class="bp-foot">JCRGM Church Management • Branch/SOP submitted service reports — handle and store this PDF securely.</p>';
   branchPrintPdf(html,'JCRGM_'+String(b.code||'branch').replace(/[^a-zA-Z0-9]+/g,'_').replace(/^JCRGM_/,'')+'_Reports_'+today());
@@ -6670,6 +6913,6 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
   });
 })();
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a72336165e16b572',t:'MTc5ODY1NjQyOA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a72336165e16b572',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a7240f167b29b6da',t:'MTc5ODY2NTMxNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a7240f167b29b6da',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
