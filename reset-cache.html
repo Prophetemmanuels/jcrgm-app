@@ -3,44 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-store">
   <title>Refresh JCRGM app</title>
   <style>
     body { margin: 0; font-family: system-ui, sans-serif; background: #f3f5f9; color: #172033; }
-    main { max-width: 620px; margin: 12vh auto; padding: 28px; background: white; border-radius: 16px; box-shadow: 0 8px 30px #0001; }
-    h1 { color: #173b7a; } p { line-height: 1.5; }
-    .note { padding: 12px; background: #eef6ff; border-radius: 10px; }
-    button { padding: 12px 18px; border: 0; border-radius: 9px; background: #173b7a; color: white; font-size: 16px; cursor: pointer; }
+    main { max-width: 620px; margin: 12vh auto; padding: 28px; background: #fff; border-radius: 16px; box-shadow: 0 8px 30px #0001; }
+    h1 { color: #173b7a; margin-top: 0; }
+    p { line-height: 1.55; }
+    .note { padding: 12px 14px; background: #eef6ff; border-radius: 10px; }
+    .err { padding: 12px 14px; background: #fff1f0; color: #a4262c; border-radius: 10px; display: none; }
+    code { background: #eef1f6; padding: 2px 6px; border-radius: 5px; }
+    button { padding: 12px 18px; border: 0; border-radius: 9px; background: #173b7a; color: #fff; font-size: 16px; cursor: pointer; }
   </style>
 </head>
 <body>
   <main>
     <h1>Refreshing JCRGM</h1>
-    <p id="status">Clearing the old cached app files…</p>
-    <p class="note"><b>Your saved church records will not be deleted.</b> This only removes old service-worker and browser cache data.</p>
+    <p id="status">Clearing old service-worker and cache data…</p>
+    <p id="build" class="note">Checking the deployed version…</p>
+    <p class="note"><b>Your saved church records will not be deleted.</b> This only removes cached app files, service workers, and browser HTTP cache for this site.</p>
     <p>Keep this device connected to the internet while the refresh runs.</p>
-    <button type="button" onclick="location.replace('./index.html')">Open updated app</button>
+    <div id="err" class="err"></div>
+    <p><button type="button" id="openBtn">Open updated app</button></p>
   </main>
   <script>
-    (async function () {
-      const status = document.getElementById('status');
-      let cleaned = false;
+    (function () {
+      var status = document.getElementById('status');
+      var build = document.getElementById('build');
+      var errBox = document.getElementById('err');
+      var ts = Date.now();
+      document.getElementById('openBtn').onclick = function () {
+        location.replace('./index.html?jcrgm_refresh=' + Date.now());
+      };
       try {
-        if ('serviceWorker' in navigator) {
-          const registrations = await navigator.serviceWorker.getRegistrations();
-          for (const registration of registrations) await registration.unregister();
+        fetch('./version.json?ts=' + ts, { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            build.textContent = 'Deployed version: ' + (d && d.version ? d.version : 'unknown');
+          }).catch(function () { build.textContent = 'Deployed version: could not check (offline?)'; });
+      } catch (e) {}
+
+      (async function () {
+        try {
+          if ('serviceWorker' in navigator) {
+            var registrations = await navigator.serviceWorker.getRegistrations();
+            for (var i = 0; i < registrations.length; i++) await registrations[i].unregister();
+          }
+          if ('caches' in window) {
+            var keys = await caches.keys();
+            for (var j = 0; j < keys.length; j++) await caches.delete(keys[j]);
+          }
+          /* Force the browser HTTP cache to revalidate the main pages. */
+          var refresh = ['./index.html', './service-worker.js', './version.json', './update-check.js'];
+          await Promise.all(refresh.map(function (u) {
+            return fetch(u + '?jcrgm_refresh=' + ts, { cache: 'reload' }).catch(function () {});
+          }));
+          status.textContent = 'Old cache cleared. Opening the updated app…';
+          setTimeout(function () { location.replace('./index.html?jcrgm_refresh=' + Date.now()); }, 900);
+        } catch (error) {
+          status.textContent = 'Automatic cleanup was blocked.';
+          errBox.style.display = 'block';
+          errBox.textContent = 'Use your browser site settings to clear cached data / site data for this site, then tap "Open updated app".';
         }
-        if ('caches' in window) {
-          const keys = await caches.keys();
-          for (const key of keys) await caches.delete(key);
-        }
-        cleaned = true;
-        status.textContent = 'Old cache cleared. Opening the updated app…';
-      } catch (error) {
-        status.textContent = 'Automatic cleanup was blocked. Use your browser site settings to clear JCRGM site data, then use the button below.';
-      }
-      if (cleaned) setTimeout(function () { location.replace('./index.html'); }, 900);
+      }());
     }());
   </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a72490f4eadeb56c',t:'MTc5ODY3MDYzNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a72490f4eadeb56c',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>

@@ -1,0 +1,6 @@
+{
+  "version": "2026-12-31.1",
+  "built": "2026-12-31",
+  "app": "JCRGM Church Management & Prayer Center",
+  "note": "Bump the version string on EVERY deploy (e.g. 2026-12-31.2). Commit this file together with your HTML changes."
+}
