@@ -9,7 +9,7 @@
    ============================================================ */
 'use strict';
 
-const CACHE_VERSION = 'jcrgm-v2.0.3';
+const CACHE_VERSION = 'jcrgm-v3.0.0';
 const RUNTIME = CACHE_VERSION + '-runtime';
 
 const SHELL = [
