@@ -9,7 +9,7 @@
    ============================================================ */
 'use strict';
 
-const CACHE_VERSION = 'jcrgm-v3.0.0';
+const CACHE_VERSION = 'jcrgm-v4.0.0';
 const RUNTIME = CACHE_VERSION + '-runtime';
 
 const SHELL = [
@@ -20,6 +20,7 @@ const SHELL = [
   './join-jcrgm.html',
   './join-jcrgm.js',
   './manifest.webmanifest',
+  './manifest.json',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
@@ -35,7 +36,8 @@ self.addEventListener('install', (event) => {
     await Promise.all(SHELL.map(async (url) => {
       try { await cache.add(new Request(url, { cache: 'reload' })); } catch (e) { /* skip missing */ }
     }));
-    // Don't skipWaiting automatically: the page shows an "Update" button.
+    // Activate this update immediately so installed devices receive the new app.
+    await self.skipWaiting();
   })());
 });
 
@@ -78,7 +80,8 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
     event.respondWith((async () => {
       try {
-        const fresh = await fetch(req);
+        // Bypass the browser HTTP cache for app navigations.
+        const fresh = await fetch(req, { cache: 'no-store' });
         const cache = await caches.open(CACHE_VERSION);
         // Cache the page under its own URL. Caching every navigation as
         // index.html would make the wrong page appear after an offline visit.
