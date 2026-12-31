@@ -1260,17 +1260,23 @@ function migrate(d){
     x.youth=Number(x.youth||0);
     ['men','women','children','visitors','decisions'].forEach(function(f){ x[f]=Number(x[f]||0); });
     if(!x.total) x.total=(x.men+x.women+(x.youth||0)+x.children+x.visitors);
-    if(x.offeringTotal===undefined){ x.offeringTotal=Number(x.offering||0); x.offeringGeneral=x.offeringGeneral??x.offering; }
+    if(x.offeringTotal===undefined||x.offeringTotal===null||x.offeringTotal===''){
+      const cats=num(x.offeringGeneral)+num(x.offeringBuilding)+num(x.offeringWelfare)+num(x.offeringSpecial);
+      x.offeringTotal=(x.offering!==undefined&&x.offering!==null&&x.offering!=='')?Number(x.offering||0):cats;
+      if(x.offeringGeneral===undefined) x.offeringGeneral=x.offering;
+    }
     x.offeringGeneral=Number(x.offeringGeneral||0);
     x.offeringBuilding=Number(x.offeringBuilding||0);x.offeringWelfare=Number(x.offeringWelfare||0);x.offeringSpecial=Number(x.offeringSpecial||0);
     x.expenses=normaliseExpenses(x.expenses);
-    x.expenseTotal=expenseTotal(x); x.netBalance=recordOffering(x)-x.expenseTotal;
+    x.expenseTotal=expenseTotal(x); x.offeringTotal=recordOffering(x); x.netBalance=x.offeringTotal-x.expenseTotal;
     x.status=x.status||'Final';
     if(!x.recordRef) x.recordRef='US-'+(String(usherSeq(d)+1));
   });
   (d.branches||[]).forEach(function(b){ (b.operations||[]).forEach(function(o){
     o.expenses=normaliseExpenses(o.expenses);
-    o.expenseTotal=expenseTotal(o); o.netBalance=recordOffering(o)-o.expenseTotal;
+    o.expenseTotal=expenseTotal(o);
+    if(o.offeringTotal===undefined||o.offeringTotal===null||o.offeringTotal==='') o.offeringTotal=recordOffering(o);
+    o.netBalance=recordOffering(o)-o.expenseTotal;
   }); });
   // ceremony registrations: ensure form + reference metadata
   d.ceremonyRegistrations.forEach(function(r){
@@ -1329,6 +1335,15 @@ function mgmtStable(v){
   return "{"+Object.keys(v).sort().filter(function(k){ return v[k]!==undefined&&typeof v[k]!=="function"; }).map(function(k){ return JSON.stringify(k)+":"+mgmtStable(v[k]); }).join(",")+"}";
 }
 function mgmtSaveMeta(){ try{ LS.setItem("jcrgm_mgmt_sync_meta_v1",JSON.stringify(mgmtSyncMeta)); }catch(e){} }
+/* Keep local edits (e.g. a newly added expense) ahead of any record already
+   seen from another gadget, so a stale remote copy cannot undo the deduction. */
+function nextSyncTimestamp(){
+  let max=0;
+  const consider=function(x){ const t=Number(x&&x._syncUpdatedAt||0); if(t>max) max=t; };
+  MGMT_SYNC_COLLECTIONS.forEach(function(c){ (db[c]||[]).forEach(consider); });
+  (db.branches||[]).forEach(function(b){ (b.operations||[]).forEach(consider); });
+  return Math.max(Date.now(),max+1);
+}
 function mgmtSetStatus(state,msg){
   qa("[data-sync-status]").forEach(function(e){ e.textContent=msg; });
   window.__mgmtSyncState=state; window.__mgmtSyncMessage=msg;
@@ -1949,7 +1964,7 @@ function renderAdminConsolidated(){
       return '<tr><td><b>'+esc(x.recordRef||"—")+'</b></td><td>'+esc(x.recordedBy||"—")+'</td><td>'+esc(x.headUsher||"—")+'</td>'+
         '<td>'+esc(x.countedBy||"—")+'</td><td><span class="status '+String(x.status||"Final").toLowerCase()+'">'+esc(x.status||"Final")+'</span></td>'+
         '<td class="num">'+num(x.total).toLocaleString()+'</td><td class="num">'+money(x.offeringTotal)+'</td>'+
-        '<td class="num">'+money(expenseTotal(x))+'</td><td class="num"><b class="'+(balance<0?'financial-negative':'financial-net')+'">'+money(balance)+'</b></td>'+
+        '<td class="num"><b>'+money(expenseTotal(x))+'</b>'+expenseInlineHtml(x)+'</td><td class="num"><b class="'+(balance<0?'financial-negative':'financial-net')+'">'+money(balance)+'</b></td>'+
         '<td>'+esc(x._deviceId?("…"+String(x._deviceId).slice(-6)):"—")+'</td>'+
         '<td class="no-print"><div class="row-actions">'+
           usherExpenseRowButton(x.id)+
@@ -2747,6 +2762,28 @@ function expenseListHtml(rec){
       return '<tr><td class="num"><b>'+money(e.amount)+'</b></td><td>'+esc(e.purpose)+'</td><td>'+esc(e.ref||'—')+'</td></tr>';
     }).join('')+'</tbody></table></div>':'<p class="muted" style="margin:0">'+emptyText+'</p>')+'</div>';
 }
+/* Used by printed / PDF reports so every expense line item is visible. */
+function expenseDetailsBlock(records){
+  const rows=[]; let total=0;
+  (records||[]).forEach(function(x){
+    expenseEntries(x).filter(function(e){ return e.amount>0&&e.purpose; }).forEach(function(e){
+      rows.push({date:fmtDate(x.date||''),ref:x.recordRef||(x.name||'—'),purpose:e.purpose,amount:money(e.amount)});
+      total+=num(e.amount);
+    });
+  });
+  if(!rows.length) return null;
+  rows.push({date:'TOTAL',ref:String(rows.length)+' item(s)',purpose:'All expense details above',amount:money(total)});
+  return {type:'table',title:'EXPENSE DETAILS (AMOUNTS & PURPOSES)',
+    columns:[{l:'Date',w:62,k:'date'},{l:'Record',w:76,k:'ref'},{l:'What it was used for',w:250,k:'purpose'},{l:'Amount',w:64,n:1,k:'amount'}],
+    rows:rows};
+}
+function expenseInlineHtml(rec){
+  const items=expenseEntries(rec).filter(function(e){ return e.amount>0&&e.purpose; });
+  if(!items.length) return '<span class="muted" style="font-size:11px">—</span>';
+  return items.map(function(e){
+    return '<div style="font-size:11px;line-height:1.35;margin-top:2px"><b>'+money(e.amount)+'</b> — '+esc(e.purpose)+'</div>';
+  }).join('');
+}
 function expenseFormValues(form){
   return qa('[data-expense-row]',form).map(function(row){
     const amountInput=row.querySelector('[data-expense-amount]'), purposeInput=row.querySelector('[data-expense-purpose]');
@@ -2900,9 +2937,11 @@ function saveUsherExpense(e,recordId){
   if(!isFinite(amount)||amount<=0){ toast('Please enter an expense amount greater than zero.','err',4200); const f=el('ueAmount'); if(f)f.focus(); return; }
   rec.expenses=normaliseExpenses(rec.expenses);
   rec.expenses.push({id:uid(),amount:amount,purpose:details,createdAt:nowStamp()});
-  rec.expenseTotal=expenseTotal(rec); rec.netBalance=recordOffering(rec)-rec.expenseTotal; rec.updatedAt=nowStamp(); rec._syncUpdatedAt=Date.now();
+  rec.expenseTotal=expenseTotal(rec); rec.offeringTotal=recordOffering(rec);
+  rec.netBalance=rec.offeringTotal-rec.expenseTotal;
+  rec.updatedAt=nowStamp(); rec._syncUpdatedAt=nextSyncTimestamp();
   persist(); renderAll(); closeModal(); mgmtSyncNow('Expense added');
-  toast('Expense saved — the dashboard Total Offering now reflects the deduction.','ok',4400);
+  toast('Expense saved — net offering reduced by '+money(amount)+' (net balance: '+money(rec.netBalance)+').','ok',4400);
 }
 
 function duplicateUsherRecord(id){
@@ -2994,7 +3033,7 @@ function renderUsherAttendance(){
       '<td class="num"><b>'+num(x.total)+'</b></td>'+
       '<td class="num">'+num(x.decisions)+(num(x.firstTimers)?'<br><span class="muted" style="font-size:11px">'+num(x.firstTimers)+' first</span>':'')+'</td>'+
       '<td class="num">'+money(x.offeringTotal)+'</td>'+
-      '<td class="num">'+money(expenseTotal(x))+'</td>'+
+      '<td class="num"><b>'+money(expenseTotal(x))+'</b>'+expenseInlineHtml(x)+'</td>'+
       '<td class="num"><b class="'+(balance<0?'financial-negative':'financial-net')+'">'+money(balance)+'</b></td>'+
       '<td>'+esc(x.headUsher||x.recordedBy||'—')+'</td>'+
       '<td><span class="status '+String(x.status||'Final').toLowerCase()+'">'+esc(x.status||'Final')+'</span></td>'+
@@ -3099,11 +3138,7 @@ function usherSpec(arr){
   const cols=[{l:'Date',w:58,k:'date',f:'date'},{l:'Service',w:70,k:'service'},{l:'Men',w:26,n:1,k:'men'},{l:'Wom',w:26,n:1,k:'women'},
     {l:'Yth',w:24,n:1,k:'youth'},{l:'Chd',w:24,n:1,k:'children'},{l:'Vis',w:24,n:1,k:'visitors'},{l:'Tot',w:26,n:1,k:'total'},
     {l:'Dec',w:24,n:1,k:'decisions'},{l:'Offering',w:52,n:1,k:'offeringTotal',f:'money'},{l:'Expenses',w:48,n:1,k:'expenses',f:'money'},{l:'Net',w:48,n:1,k:'netBalance',f:'money'},{l:'Head Usher',w:70,k:'headUsher'},{l:'St',w:32,k:'status'}];
-  return {
-    title:'USHERS ATTENDANCE, OFFERING & EXPENSES REPORT',
-    subtitle:arr.length+' service record(s)'+(arr[0]?(' • '+fmtDate(arr[arr.length-1].date)+' to '+fmtDate(arr[0].date)):''),
-    meta:'TOTAL ATTENDANCE '+t.total+'   •   DECISIONS '+t.decisions+'   •   GROSS OFFERING '+(db.settings.currency||'ZMW')+' '+t.offeringTotal.toLocaleString()+'   •   EXPENSES '+t.expenseTotal.toLocaleString()+'   •   NET '+t.netBalance.toLocaleString(),
-    blocks:[
+  const blocks=[
       {type:'kv',title:'SERVICE SUMMARY',items:[
         ['Services recorded',String(arr.length)],
         ['Men / Women / Youth / Children',t.men+' / '+t.women+' / '+t.youth+' / '+t.children],
@@ -3125,7 +3160,14 @@ function usherSpec(arr){
         return {heading:fmtDate(x.date)+' — '+(x.service||'')+'  ('+(x.recordRef||'')+')',sub:'Venue: '+(x.venue||'—')+'  •  Minister: '+(x.officiant||'—')+'  •  Total: '+num(x.total)+'  •  Gross offering: '+money(x.offeringTotal)+'  •  Net balance: '+money(netBalance(x)),rows:rows};
       })},
       {type:'sign',title:'HAND-OVER SIGNATURES',labels:['Head Usher','Church Secretary','Treasurer / Pastor']}
-    ]
+  ];
+  const expBlock=expenseDetailsBlock(arr);
+  if(expBlock) blocks.splice(2,0,expBlock);
+  return {
+    title:'USHERS ATTENDANCE, OFFERING & EXPENSES REPORT',
+    subtitle:arr.length+' service record(s)'+(arr[0]?(' • '+fmtDate(arr[arr.length-1].date)+' to '+fmtDate(arr[0].date)):''),
+    meta:'TOTAL ATTENDANCE '+t.total+'   •   DECISIONS '+t.decisions+'   •   GROSS OFFERING '+(db.settings.currency||'ZMW')+' '+t.offeringTotal.toLocaleString()+'   •   EXPENSES '+t.expenseTotal.toLocaleString()+'   •   NET '+t.netBalance.toLocaleString(),
+    blocks:blocks
   };
 }
 function saveUsherPdf(id){
@@ -4336,6 +4378,8 @@ function fullPackSpec(){
   const ushers=usherFiltered();
   if(db.usherAttendance.length) blocks.unshift({type:'table',title:'USHERS ATTENDANCE & OFFERING',columns:[{l:'Date',w:56,k:'date'},{l:'Service',w:70,k:'service'},{l:'Total',w:30,n:1,k:'total'},{l:'Offering',w:50,k:'off'},{l:'Expenses',w:48,k:'exp'},{l:'Net',w:48,k:'net'},{l:'Head Usher',w:70,k:'hu'},{l:'Status',w:40,k:'st'}],
     rows:db.usherAttendance.map(function(x){ return {date:fmtDate(x.date),service:x.service||'—',total:String(num(x.total)),off:money(x.offeringTotal),exp:money(expenseTotal(x)),net:money(netBalance(x)),hu:x.headUsher||x.recordedBy||'—',st:x.status||'Final'}; })});
+  const packExp=expenseDetailsBlock(db.usherAttendance);
+  if(packExp) blocks.unshift(packExp);
   if(db.ceremonyRegistrations.length) blocks.push({type:'table',title:'CEREMONY REGISTER',columns:[{l:'Ref',w:70,k:'ref'},{l:'Name',w:100,k:'name'},{l:'Ceremony',w:110,k:'cer'},{l:'Phone',w:60,k:'ph'},{l:'Form',w:90,k:'form'},{l:'Status',w:50,k:'st'}],
     rows:db.ceremonyRegistrations.map(function(r){ return {ref:r.referenceNo||'—',name:r.name||'—',cer:(r.ceremonyName||'—')+' ('+fmtDate(r.ceremonyDate)+')',ph:r.phone||'—',form:(CEREMONY_FORMS[r.formKey]||{}).name||'—',st:r.status||'Registered'}; })});
   if((db.deptRegister||[]).length) blocks.push({type:'table',title:'DEPARTMENT REGISTER — '+db.deptRegister.length+' member(s)',
@@ -4421,7 +4465,7 @@ function reportSpec(kind){
         ['Registrations',String(db.ceremonyRegistrations.length)],['Certificates issued',String(db.ceremonyRegistrations.filter(function(x){ return !!x.certificateNumber; }).length)]],
       },{type:'kv',title:'PRAYER & GIVING',items:[
         ['Prayer sessions recorded',String(db.prayerSessions.length)],['Prayer requests (active)',String(db.requests.filter(function(x){ return x.status==='Active'; }).length)],
-        ['Giving records',String(db.giving.length)],['Giving total',(db.settings.currency||'ZMW')+' '+num(sum(db.giving,'amount')).toLocaleString()]]}]};
+        ['Giving records',String(db.giving.length)],['Giving total',(db.settings.currency||'ZMW')+' '+num(sum(db.giving,'amount')).toLocaleString()]]}].concat(expenseDetailsBlock(db.usherAttendance)?[expenseDetailsBlock(db.usherAttendance)]:[])};
   }
   const key=kind;
   if(!S[key]) return {title:'Report',subtitle:'',meta:'',blocks:[{type:'note',text:'Nothing to print yet.'}]};
@@ -4439,6 +4483,7 @@ function printReport(kind){
   const k=String(kind||'').trim()||(current.page==='usherattendance'?'usherattendance':(PDF_KINDS[current.page]?current.page:'summary'));
   const spec=reportSpec(k);
   const body=spec.blocks.map(function(b){
+    if(!b) return '';
     if(b.type==='table'){
       const cols=b.columns.map(function(c){ return '<th>'+esc(c.l||c.label||'')+'</th>'; }).join('');
       const list=b.rows||[];
@@ -6677,11 +6722,14 @@ function saveBranchExpense(e,branchId,operationId,expenseId){
   if(!isFinite(amount)||amount<=0){ toast('Please enter an expense amount greater than zero.','err',4200); const f=el('beAmount');if(f)f.focus();return; }
   if(old){ Object.assign(old,{amount:amount,purpose:details,updatedAt:nowStamp()}); }
   else operation.expenses.push({id:uid(),amount:amount,purpose:details,createdAt:nowStamp()});
-  operation.expenseTotal=expenseTotal(operation); operation.netBalance=recordOffering(operation)-operation.expenseTotal; operation.updatedAt=nowStamp();
-  branchTouch(b); persist(); renderAll(); closeModal();
+  branchTouch(b);
+  operation.expenseTotal=expenseTotal(operation); operation.offeringTotal=recordOffering(operation);
+  operation.netBalance=operation.offeringTotal-operation.expenseTotal;
+  operation.updatedAt=nowStamp(); operation._syncUpdatedAt=nextSyncTimestamp();
+  persist(); renderAll(); closeModal();
   if(current&&current.page==='admin')renderAdminBranchReports();
   mgmtSyncNow('Branch expense saved');
-  toast('Branch expense saved — the dashboard Total Offering now reflects the deduction.','ok',4400);
+  toast('Branch expense saved — net offering reduced by '+money(amount)+' (net balance: '+money(operation.netBalance)+').','ok',4400);
 }
 function deleteBranchExpense(branchId,operationId,expenseId){
   const b=branchById(branchId); if(!b)return;
@@ -6690,8 +6738,11 @@ function deleteBranchExpense(branchId,operationId,expenseId){
   if(!operation.expenses.some(function(e){ return e.id===expenseId; })){ toast('Expense not found.','err'); return; }
   if(!confirm('Remove this expense from the branch report?'))return;
   operation.expenses=operation.expenses.filter(function(e){ return e.id!==expenseId; });
-  operation.expenseTotal=expenseTotal(operation); operation.netBalance=recordOffering(operation)-operation.expenseTotal; operation.updatedAt=nowStamp();
-  branchTouch(b); persist(); renderAll(); closeModal();
+  branchTouch(b);
+  operation.expenseTotal=expenseTotal(operation); operation.offeringTotal=recordOffering(operation);
+  operation.netBalance=operation.offeringTotal-operation.expenseTotal;
+  operation.updatedAt=nowStamp(); operation._syncUpdatedAt=nextSyncTimestamp();
+  persist(); renderAll(); closeModal();
   if(current&&current.page==='admin')renderAdminBranchReports();
   mgmtSyncNow('Branch expense removed'); toast('Branch expense removed and balances updated.','ok',3600);
 }

@@ -18,7 +18,7 @@
    ============================================================ */
 'use strict';
 
-const FALLBACK_BUILD = '2026-12-31.1';
+const FALLBACK_BUILD = '2026-12-31.3';
 const META_CACHE = 'jcrgm-build-meta';
 const VERSION_URL = './version.json';
 
