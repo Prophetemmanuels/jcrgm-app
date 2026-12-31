@@ -194,10 +194,12 @@
       </div>
       <div class="controls">
         <button id="printBtn">Print Allnight Programme</button>
+        <button id="followBtn" class="ghost" aria-pressed="true" title="Follow the live segment automatically">📍 Auto-scroll: On</button>
         <button id="previewCdBtn" class="ghost">▶ Rehearse Midnight Countdown</button>
         <button id="setNyThemeBtn" class="ghost">✨ Enter New Year Theme &amp; Scripture</button>
         <button id="testAlertBtn" class="ghost">⏰ Test 1-Min Alert</button>
         <button id="downloadBtn" class="ghost">Download Allnight Programme</button>
+        <button id="pdfBtn" class="ghost">Download Allnight Programme (PDF)</button>
       </div>
     </header>
 
@@ -398,7 +400,8 @@
     <footer>
       <div>Prepared for: Jesus Christ Redeems Global Ministries — Kasisi Area</div>
       <div style="margin-top:6px">Program created: <span id="createdDate"></span></div>
-      <div style="margin-top:6px" class="print-note">Print and Download save only the programme that is open — Allnight or Crossover, never both. If the output looks blank inside a preview window, open this file directly in Chrome or Edge.</div>
+      <div style="margin-top:6px" class="print-note">When the programme starts (19:30) the page scrolls itself to the segment that is live and keeps following it all night — the <strong>📍 Auto-scroll</strong> button switches that off or on, and scrolling by hand pauses it for a moment.</div>
+      <div style="margin-top:6px" class="print-note">Print, Download (HTML) and Download (PDF) save only the programme that is open — Allnight or Crossover, never both. The PDF is built inside the page (no internet needed) and is ready to print, share on WhatsApp or email. If the output looks blank inside a preview window, open this file directly in Chrome or Edge.</div>
     </footer>
   </div>
 
@@ -1017,16 +1020,18 @@
       const active = document.querySelector('.program-panel.active') || panels[0];
       const crossover = active && active.id === 'panel-crossover';
       return crossover
-        ? {key:'crossover', label:'Crossover Night', file:'crossover-night-programme.html'}
-        : {key:'allnight', label:'Allnight Programme', file:'allnight-programme.html'};
+        ? {key:'crossover', label:'Crossover Night', file:'crossover-night-programme.html', pdfFile:'crossover-night-programme.pdf'}
+        : {key:'allnight', label:'Allnight Programme', file:'allnight-programme.html', pdfFile:'allnight-programme.pdf'};
     }
 
     function refreshActionButtons(){
       const p = currentProgramme();
       const printBtn = document.getElementById('printBtn');
       const downloadBtn = document.getElementById('downloadBtn');
+      const pdfBtnEl = document.getElementById('pdfBtn');
       if(printBtn) printBtn.textContent = 'Print ' + p.label;
-      if(downloadBtn) downloadBtn.textContent = 'Download ' + p.label;
+      if(downloadBtn) downloadBtn.textContent = 'Download ' + p.label + ' (HTML)';
+      if(pdfBtnEl) pdfBtnEl.textContent = 'Download ' + p.label + ' (PDF)';
       const note = document.getElementById('teamsNote');
       if(note) note.textContent = 'Teams on duty — ' + p.label;
     }
@@ -1057,6 +1062,450 @@
 
     // print button — prints ONLY the programme that is open
     document.getElementById('printBtn').addEventListener('click', function(){window.print()});
+
+    /* =====================================================================
+       PDF EXPORT  —  fully self-contained (no internet, no CDN, no library).
+       Every download on this page now has a PDF twin: the PDF is written
+       byte-by-byte in the browser, so it works offline, on a phone, and
+       inside the downloaded copy of this programme.
+       ===================================================================== */
+
+    // WinAnsi byte map for the characters we actually use
+    const PDF_CP = {0x2018:0x91,0x2019:0x92,0x201A:0x82,0x201C:0x93,0x201D:0x94,0x201E:0x84,
+                    0x2013:0x96,0x2014:0x97,0x2026:0x85,0x2022:0x95,0x00B7:0xB7,0x00A0:0x20,
+                    0x2039:0x8B,0x203A:0x9B};
+    // Symbols that do not exist in WinAnsi are swapped for plain ASCII
+    const PDF_SYM = {'★':'*','☆':'*','✦':'*','✧':'*','✨':'','🌙':'','🌅':'','⏰':'','⏱':'','▶':'',
+                     '✓':'','✔':'','●':'*','○':'o','→':'->','←':'<-','⇒':'=>','•':'-','…':'...',
+                     '⚡':'','🙏':'','🎉':'','👇':'','⭐':'*'};
+
+    const PDF_REG_W = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,
+      556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,
+      1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,
+      667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,
+      333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,
+      556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+    const PDF_BOLD_W = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,
+      556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,
+      975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,
+      667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,
+      333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,
+      611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+
+    function pdfBytes(str){
+      const out = [];
+      const s = String(str == null ? '' : str);
+      for (const ch of s){
+        const cp = ch.codePointAt(0);
+        if (cp < 128){ out.push(cp); continue; }
+        if (PDF_CP[cp] !== undefined){ out.push(PDF_CP[cp]); continue; }
+        if (cp <= 255){ out.push(cp); continue; }
+        const fb = PDF_SYM[ch];
+        if (fb !== undefined){ for (let k = 0; k < fb.length; k++) out.push(fb.charCodeAt(k)); }
+      }
+      return out;
+    }
+    function pdfMeasure(bytes, size, bold, tc){
+      const table = bold ? PDF_BOLD_W : PDF_REG_W;
+      let total = 0;
+      for (let i = 0; i < bytes.length; i++){
+        const b = bytes[i];
+        total += (b >= 32 && b <= 126) ? table[b - 32] : 556;
+      }
+      return total / 1000 * size + (tc || 0) * bytes.length;
+    }
+    function pdfSplitWords(bytes){
+      const words = []; let cur = [];
+      for (let i = 0; i < bytes.length; i++){
+        if (bytes[i] === 32){ if (cur.length){ words.push(cur); cur = []; } }
+        else cur.push(bytes[i]);
+      }
+      if (cur.length) words.push(cur);
+      return words;
+    }
+    function pdfWrap(bytes, size, bold, maxWidth){
+      const words = pdfSplitWords(bytes);
+      const spaceW = pdfMeasure([32], size, bold);
+      const lines = []; let line = [], lineW = 0;
+      for (let w = 0; w < words.length; w++){
+        const word = words[w];
+        const wordW = pdfMeasure(word, size, bold);
+        if (wordW > maxWidth && line.length === 0){
+          let cur = [], curW = 0;
+          for (let i = 0; i < word.length; i++){
+            const bw = pdfMeasure([word[i]], size, bold);
+            if (curW + bw > maxWidth && cur.length){ lines.push(cur); cur = [word[i]]; curW = bw; }
+            else { cur.push(word[i]); curW += bw; }
+          }
+          line = cur; lineW = curW;
+          continue;
+        }
+        if (line.length === 0){ line = word.slice(); lineW = wordW; }
+        else if (lineW + spaceW + wordW <= maxWidth){ line = line.concat([32]).concat(word); lineW += spaceW + wordW; }
+        else { lines.push(line); line = word.slice(); lineW = wordW; }
+      }
+      if (line.length) lines.push(line);
+      return lines.length ? lines : [[]];
+    }
+    function pdfEscape(bytes){
+      let s = '';
+      for (let i = 0; i < bytes.length; i++){
+        const b = bytes[i];
+        if (b === 92) s += '\\\\';
+        else if (b === 40) s += '\\(';
+        else if (b === 41) s += '\\)';
+        else if (b < 32 || b > 126) s += '\\' + ('000' + b.toString(8)).slice(-3);
+        else s += String.fromCharCode(b);
+      }
+      return s;
+    }
+    function pdfNum(v){
+      const r = Math.round(v * 1000) / 1000;
+      return String(r);
+    }
+
+    // ---------- read everything the PDF needs out of the live programme ----------
+    function collectProgrammeData(p){
+      const panel = document.getElementById('panel-' + p.key) || document.querySelector('.program-panel.active');
+      const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+      const data = {
+        label: p.label, key: p.key, pdfFile: p.pdfFile,
+        title: p.label, lead: '', flow: '', theme: '', venue: '', time: '',
+        newYear: null, anchors: [], timeline: [], roles: [], created: '', legend: ''
+      };
+      const themeEl = document.getElementById('leadTheme');
+      if (themeEl) data.theme = clean(themeEl.textContent);
+
+      const leadEl = document.querySelector('header .lead') || document.querySelector('p.lead');
+      if (leadEl){
+        const parts = String(leadEl.textContent || '').split('|').map(clean).filter(Boolean);
+        parts.forEach(part => {
+          if (/venue/i.test(part)) data.venue = clean(part.replace(/^[^:]*:\s*/, ''));
+          else if (/start|19:30|time/i.test(part)) data.time = clean(part);
+        });
+      }
+
+      if (panel){
+        const head = panel.querySelector('.panel-head strong');
+        if (head) data.title = clean(head.textContent) || p.label;
+        const note = panel.querySelector('.panel-note');
+        if (note){
+          let txt = clean(note.textContent);
+          const m = txt.match(/Time:\s*([^·]+)/i);
+          if (m && m[1]) data.time = clean(m[1]);
+          txt = txt.replace(/^Time:\s*[^·]+·\s*/i, '');
+          data.flow = txt;
+        }
+        // New Year theme & scripture box (crossover only)
+        const ny = panel.querySelector('.ny-highlight');
+        if (ny){
+          const t = ny.querySelector('#nyThemeDisplay');
+          const sc = ny.querySelector('#nyScriptureDisplay');
+          const rf = ny.querySelector('#nyRefDisplay');
+          data.newYear = {
+            theme: t ? clean(t.textContent) : '',
+            scripture: (sc && !sc.hidden) ? clean(sc.textContent) : '',
+            reference: (rf && !rf.hidden) ? clean(rf.textContent) : ''
+          };
+        }
+        // timeline
+        panel.querySelectorAll('.timeline > li').forEach(li => {
+          if (li.classList.contains('phase-divider')){
+            const numEl = li.querySelector('.phase-num');
+            const numTxt = numEl ? clean(numEl.textContent) : '';
+            let rest = clean(li.textContent);
+            if (numTxt) rest = clean(rest.replace(numTxt, ''));
+            data.timeline.push({ type: 'phase', num: numTxt, text: rest });
+            return;
+          }
+          const timeEl = li.querySelector('.time');
+          const titleEl = li.querySelector('.section-title');
+          const roleEl = li.querySelector('.role');
+          const badgeEl = li.querySelector('.badge');
+          let title = '';
+          if (titleEl){
+            const clone = titleEl.cloneNode(true);
+            clone.querySelectorAll('.badge').forEach(b => b.remove());
+            title = clean(clone.textContent);
+          }
+          let kind = '';
+          ['sermon','prayerline','mama','midnight'].forEach(k => { if (li.classList.contains(k)) kind = k; });
+          const item = {
+            type: 'item', kind: kind,
+            time: timeEl ? clean(timeEl.textContent) : '',
+            title: title,
+            badge: badgeEl ? clean(badgeEl.textContent) : '',
+            role: roleEl ? clean(roleEl.textContent) : ''
+          };
+          data.timeline.push(item);
+          if (kind) data.anchors.push(item);
+        });
+      }
+
+      document.querySelectorAll('.roles-table tbody tr').forEach(tr => {
+        const cells = tr.querySelectorAll('td');
+        if (cells.length >= 2) data.roles.push({ dept: clean(cells[0].textContent), note: clean(cells[1].textContent) });
+      });
+      const created = document.getElementById('createdDate');
+      if (created) data.created = clean(created.textContent);
+      const legend = document.querySelector('aside .print-note');
+      if (legend) data.legend = clean(legend.textContent);
+      return data;
+    }
+
+    // ---------- build the PDF as a byte array ----------
+    function buildProgrammePdfBytes(p){
+      const D = collectProgrammeData(p);
+      const PW = 595.28, PH = 841.89, ML = 46, MR = 46, MT = 54, MB = 58;
+      const CW = PW - ML - MR;
+      const C = {
+        ink:[0.06,0.13,0.24], body:[0.24,0.29,0.36], soft:[0.46,0.51,0.58],
+        gold:[0.66,0.41,0.02], goldLine:[0.95,0.72,0.28], goldBg:[0.99,0.96,0.88],
+        blue:[0.05,0.40,0.66], rose:[0.70,0.16,0.46], red:[0.70,0.10,0.10],
+        light:[0.80,0.84,0.88], faint:[0.93,0.94,0.96]
+      };
+      const KIND = { sermon:C.gold, prayerline:C.blue, mama:C.rose, midnight:C.red };
+
+      const num = pdfNum;
+      const rgb = (c) => num(c[0]) + ' ' + num(c[1]) + ' ' + num(c[2]);
+
+      let pages = [], ops = '', y = PH - MT, pageNo = 0;
+
+      function textOp(x, baseline, bytes, size, bold, col, tc){
+        return rgb(col) + ' rg\n' + 'BT /' + (bold ? 'F2' : 'F1') + ' ' + num(size) + ' Tf '
+          + num(tc || 0) + ' Tc 1 0 0 1 ' + num(x) + ' ' + num(baseline) + ' Tm ('
+          + pdfEscape(bytes) + ') Tj ET\n';
+      }
+      function text(x, baseline, bytes, size, bold, col, tc){ ops += textOp(x, baseline, bytes, size, bold, col, tc); }
+      function rect(x, ry, w, h, col){ ops += rgb(col) + ' rg\n' + num(x) + ' ' + num(ry) + ' ' + num(w) + ' ' + num(h) + ' re f\n'; }
+      function hline(x1, x2, ly, col, lw){ ops += rgb(col) + ' RG\n' + num(lw || 0.6) + ' w\n' + num(x1) + ' ' + num(ly) + ' m ' + num(x2) + ' ' + num(ly) + ' l S\n'; }
+
+      function newPage(first){
+        if (ops.length) pages.push(ops);
+        ops = ''; y = PH - MT; pageNo++;
+        if (!first){
+          text(ML, PH - MT + 8, pdfBytes(D.title + ' — continued'), 8, true, C.soft, 0.5);
+          hline(ML, PW - MR, PH - MT, C.light, 0.6);
+          y = PH - MT - 14;
+        }
+      }
+      function ensure(h){ if (y - h < MB) newPage(false); }
+
+      function paragraph(str, size, bold, col, leading, indent, width, tc){
+        const lh = leading || size * 1.35;
+        pdfWrap(pdfBytes(str), size, bold, width || CW).forEach(line => {
+          ensure(lh);
+          y -= lh;
+          text(ML + (indent || 0), y, line, size, bold, col, tc);
+        });
+      }
+      function sectionHeading(label){
+        ensure(38);
+        y -= 18;
+        const bytes = pdfBytes(String(label).toUpperCase());
+        text(ML, y, bytes, 8.4, true, C.gold, 1.1);
+        hline(ML + pdfMeasure(bytes, 8.4, true, 1.1) + 12, PW - MR, y + 2.6, C.goldLine, 0.9);
+        y -= 6;
+      }
+      function smallRule(){ hline(ML, PW - MR, y, C.light, 0.6); }
+
+      // ================= PAGE 1 — HEADER =================
+      newPage(true);
+      text(ML, y, pdfBytes('JESUS CHRIST REDEEMS GLOBAL MINISTRIES'), 8.6, true, C.soft, 1.5);
+      y -= 24;
+      pdfWrap(pdfBytes(D.title), 21, true, CW).forEach(line => { text(ML, y, line, 21, true, C.ink); y -= 24; });
+      if (D.theme){
+        y -= 2;
+        text(ML, y, pdfBytes('THEME:'), 9, true, C.soft, 1.2);
+        const tw = pdfMeasure(pdfBytes('THEME:'), 9, true) + 10;
+        pdfWrap(pdfBytes('“' + D.theme + '”'), 12, true, CW - tw).forEach(line => { text(ML + tw, y, line, 12, true, C.gold); y -= 15; });
+      }
+      y -= 3;
+      const metaBits = [];
+      if (D.time) metaBits.push(D.time);
+      if (D.venue) metaBits.push(D.venue);
+      if (metaBits.length){
+        pdfWrap(pdfBytes(metaBits.join('  ·  ')), 9, false, CW).forEach(line => { text(ML, y, line, 9, false, C.body); y -= 12; });
+      }
+      y -= 4;
+      hline(ML, PW - MR, y, C.goldLine, 1.4);
+      y -= 12;
+      if (D.flow){
+        pdfWrap(pdfBytes(D.flow), 8.6, false, CW).forEach(line => { ensure(12); text(ML, y, line, 8.6, false, C.soft); y -= 11.4; });
+      }
+      y -= 6;
+
+      // ================= NEW YEAR THEME BOX (crossover) =================
+      if (D.newYear && (D.newYear.theme || D.newYear.scripture)){
+        const boxW = CW;
+        const themeLines = pdfWrap(pdfBytes(D.newYear.theme), 16, true, boxW - 40);
+        const scrLines = D.newYear.scripture ? pdfWrap(pdfBytes(D.newYear.scripture), 9.6, false, boxW - 40) : [];
+        const refBytes = D.newYear.reference ? pdfBytes(D.newYear.reference) : null;
+        const boxH = 30 + themeLines.length * 19 + scrLines.length * 12.6 + (refBytes ? 13 : 0) + 14;
+        ensure(boxH + 8);
+        const boxTop = y;
+        rect(ML, boxTop - boxH, boxW, boxH, C.goldBg);
+        ops += rgb(C.goldLine) + ' RG\n1 w\n' + num(ML) + ' ' + num(boxTop - boxH) + ' ' + num(boxW) + ' ' + num(boxH) + ' re S\n';
+        let by = boxTop - 16;
+        text(ML + 20, by, pdfBytes('NEW YEAR THEME'), 8, true, C.gold, 1.6);
+        by -= 22;
+        themeLines.forEach(line => { text(ML + 20, by, line, 16, true, C.ink); by -= 19; });
+        if (scrLines.length){
+          by -= 2;
+          scrLines.forEach(line => { text(ML + 20, by, line, 9.6, false, C.body); by -= 12.6; });
+        }
+        if (refBytes){ by -= 3; text(ML + 20, by, refBytes, 9.6, true, C.gold); }
+        y = boxTop - boxH - 10;
+      }
+
+      // ================= ANCHOR MOMENTS =================
+      if (D.anchors.length){
+        sectionHeading('Anchor moments at a glance');
+        D.anchors.forEach(a => {
+          const col = KIND[a.kind] || C.ink;
+          const timeW = 96;
+          const badgeBytes = a.badge ? pdfBytes(a.badge) : null;
+          const badgeW = badgeBytes ? pdfMeasure(badgeBytes, 7.4, true, 0.8) : 0;
+          const titleW = CW - timeW - 16 - (badgeW ? badgeW + 18 : 0);
+          const lines = pdfWrap(pdfBytes(a.title), 10, true, titleW);
+          ensure(12.6 * lines.length + 12);
+          y -= 4;
+          rect(ML, y - 8, 3, 8.6, col);
+          text(ML + 11, y, pdfBytes(a.time), 9.2, true, col);
+          let ty = y;
+          lines.forEach(line => { text(ML + timeW + 14, ty, line, 10, true, col); ty -= 12.6; });
+          if (badgeBytes) text(PW - MR - badgeW, y, badgeBytes, 7.4, true, C.soft, 0.8);
+          y = ty - 2;
+        });
+        y -= 4;
+      }
+
+      // ================= PROGRAMME FLOW =================
+      sectionHeading('Programme flow');
+      D.timeline.forEach(node => {
+        if (node.type === 'phase'){
+          ensure(78);   // never leave a phase heading stranded at the foot of a page
+          y -= 14;
+          const numBytes = node.num ? pdfBytes(node.num.toUpperCase()) : null;
+          const txtBytes = pdfBytes(node.text.toUpperCase());
+          let x = ML;
+          if (numBytes){
+            const padW = pdfMeasure(numBytes, 7.4, true, 0.9) + 10;
+            rect(ML, y - 2.4, padW, 10.4, C.faint);
+            text(ML + 5, y, numBytes, 7.4, true, C.gold, 0.9);
+            x = ML + padW + 9;
+          }
+          text(x, y, txtBytes, 7.8, true, C.body, 1.2);
+          hline(x + pdfMeasure(txtBytes, 7.8, true, 1.2) + 10, PW - MR, y + 2, C.light, 0.7);
+          y -= 8;
+          return;
+        }
+        // ---- a programme item ----
+        const timeW = 64, gap = 14;
+        const cx = ML + timeW + gap;
+        const cw = PW - MR - cx;
+        const titleLines = pdfWrap(pdfBytes(node.title), 10.4, true, cw);
+        const roleLines = node.role ? pdfWrap(pdfBytes(node.role), 8.7, false, cw) : [];
+        const badgeBytes = node.badge ? pdfBytes(node.badge) : null;
+        const blockH = 12 + titleLines.length * 13 + (badgeBytes ? 10 : 0) + (roleLines.length ? roleLines.length * 11.3 + 2 : 0) + 7;
+        ensure(blockH);
+        const top = y;
+        const col = KIND[node.kind] || C.ink;
+        rect(ML, top - blockH + 4, 2.6, blockH - 8, KIND[node.kind] || C.light);
+        let ty = top - 11;
+        pdfWrap(pdfBytes(node.time), 9, true, timeW).forEach(line => { text(ML + 10, ty, line, 9, true, col); ty -= 11.5; });
+        let cy = top - 11;
+        titleLines.forEach(line => { text(cx, cy, line, 10.4, true, col); cy -= 13; });
+        if (badgeBytes){ cy -= 1; text(cx, cy, badgeBytes, 7.4, true, C.soft, 0.9); cy -= 10; }
+        if (roleLines.length){
+          cy -= 2;
+          roleLines.forEach(line => { text(cx, cy, line, 8.7, false, C.body); cy -= 11.3; });
+        }
+        y = top - blockH;
+      });
+      y -= 6;
+
+      // ================= ROLES & DEPARTMENTS =================
+      if (D.roles.length){
+        ensure(150);   // keep the departments table together with its heading
+        sectionHeading('Roles & departments');
+        D.roles.forEach(row => {
+          const deptW = 118;
+          const noteLines = pdfWrap(pdfBytes(row.note), 8.7, false, CW - deptW - 12);
+          const deptLines = pdfWrap(pdfBytes(row.dept), 9.2, true, deptW);
+          const h = Math.max(deptLines.length * 11.5, noteLines.length * 11.2) + 8;
+          ensure(h);
+          let dy = y - 10;
+          deptLines.forEach(line => { text(ML, dy, line, 9.2, true, C.ink); dy -= 11.5; });
+          let ny2 = y - 10;
+          noteLines.forEach(line => { text(ML + deptW + 12, ny2, line, 8.7, false, C.body); ny2 -= 11.2; });
+          y -= h;
+          hline(ML, PW - MR, y + 3, C.faint, 0.6);
+        });
+        y -= 4;
+      }
+
+      // ================= LEGEND / FOOT NOTE =================
+      if (D.legend){
+        ensure(30);
+        y -= 10;
+        pdfWrap(pdfBytes(D.legend), 7.8, false, CW).forEach(line => { text(ML, y, line, 7.8, false, C.soft); y -= 10.2; });
+      }
+      if (D.created){
+        ensure(18);
+        y -= 12;
+        text(ML, y, pdfBytes('Program created: ' + D.created), 7.8, false, C.soft);
+      }
+      if (ops.length) pages.push(ops);
+
+      // ================= FOOTERS =================
+      const total = pages.length;
+      const footer = (idx) => {
+        let s = '';
+        s += rgb(C.light) + ' RG\n0.6 w\n' + num(ML) + ' ' + num(46) + ' m ' + num(PW - MR) + ' ' + num(46) + ' l S\n';
+        s += textOp(ML, 34, pdfBytes('Jesus Christ Redeems Global Ministries — Kasisi Area, Off Zambezi Road, Lusaka'), 7.4, false, C.soft, 0);
+        const pageBytes = pdfBytes('Page ' + (idx + 1) + ' of ' + total);
+        s += textOp(PW - MR - pdfMeasure(pageBytes, 7.4, false), 34, pageBytes, 7.4, false, C.soft, 0);
+        return s;
+      };
+
+      // ================= SERIALISE THE PDF =================
+      const objects = [];
+      objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+      objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+      objects[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+      objects[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>';
+      const kids = [];
+      pages.forEach((pageOps, idx) => {
+        const stream = pageOps + footer(idx);
+        const pageObj = 6 + idx * 2, contentObj = 7 + idx * 2;
+        kids.push(pageObj + ' 0 R');
+        objects[pageObj] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] '
+          + '/Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> /ProcSet [/PDF /Text] >> '
+          + '/Contents ' + contentObj + ' 0 R >>';
+        objects[contentObj] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream';
+      });
+      objects[2] = '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pages.length + ' >>';
+
+      let out = '%PDF-1.4\n%\u00E2\u00E3\u00CF\u00D3\n';
+      const offsets = [];
+      for (let i = 1; i < objects.length; i++){
+        offsets[i] = out.length;
+        out += i + ' 0 obj\n' + objects[i] + '\nendobj\n';
+      }
+      const xrefStart = out.length;
+      out += 'xref\n0 ' + objects.length + '\n0000000000 65535 f \n';
+      for (let i = 1; i < objects.length; i++){
+        out += ('0000000000' + offsets[i]).slice(-10) + ' 00000 n \n';
+      }
+      out += 'trailer\n<< /Size ' + objects.length + ' /Root 1 0 R '
+        + '/Info << /Title (' + pdfEscape(pdfBytes(D.title)) + ') /Producer (JCRGM Programme) >> >>\n'
+        + 'startxref\n' + xrefStart + '\n%%EOF';
+
+      const bytes = new Uint8Array(out.length);
+      for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xFF;
+      return { bytes: bytes, filename: p.pdfFile, pages: pages.length };
+    }
 
     // download HTML — saves ONLY the open programme (the other panel is removed from the file)
     document.getElementById('downloadBtn').addEventListener('click', function(){
@@ -1136,6 +1585,37 @@
         btn.textContent = 'Blocked — open in browser to download';
       }
     });
+
+    // ===== PDF download — real PDF (not a screenshot), built right here =====
+    function downloadPdfBytes(bytes, filename){
+      const blob = new Blob([bytes], {type:'application/pdf'});
+      if(navigator.msSaveOrOpenBlob){ navigator.msSaveOrOpenBlob(blob, filename); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    (function(){
+      const pdfBtn = document.getElementById('pdfBtn');
+      if(!pdfBtn) return;
+      pdfBtn.addEventListener('click', function(){
+        const btn = this;
+        const p = currentProgramme();
+        const label = 'Download ' + p.label + ' (PDF)';
+        try{
+          const result = buildProgrammePdfBytes(p);
+          downloadPdfBytes(result.bytes, result.filename);
+          btn.textContent = p.label + ' PDF saved ✓';
+          setTimeout(() => { btn.textContent = label; }, 2500);
+        }catch(e){
+          if(window.console && console.error) console.error(e);
+          btn.textContent = 'PDF failed — use Print → Save as PDF';
+          setTimeout(() => { btn.textContent = label; }, 4000);
+        }
+      });
+    })();
 
     // ===== MIDNIGHT COUNTDOWN POPUP (10 seconds into the New Year) =====
     let cdTimer = null;
@@ -1379,6 +1859,52 @@
         `${days.toString().padStart(2,'0')}d ${hrs.toString().padStart(2,'0')}h ${mins.toString().padStart(2,'0')}m ${secs.toString().padStart(2,'0')}s`;
     }
 
+    // ===== AUTO-SCROLL: follow the live segment by itself =====
+    // When the programme starts (19:30) and each time a new segment begins, the page
+    // scrolls itself so the segment that is NOW sits in the middle of the screen —
+    // nobody has to scroll during the service. Scrolling by hand pauses it for a
+    // moment; the 📍 Auto-scroll button switches it off/on and is remembered here.
+    const LIVE_FOLLOW_KEY = 'jcrgm-live-autoscroll-v1';
+    let liveFollow = true;
+    let liveFollowPausedUntil = 0;
+    let lastLiveSignature = null;
+    let lastLiveScrollAt = 0;
+
+    try{ if(localStorage.getItem(LIVE_FOLLOW_KEY) === 'off') liveFollow = false; }catch(e){}
+
+    function followButtonEl(){ return document.getElementById('followBtn'); }
+
+    function updateFollowButton(){
+      const btn = followButtonEl();
+      if(!btn) return;
+      btn.textContent = liveFollow ? '📍 Auto-scroll: On' : '📍 Auto-scroll: Off';
+      btn.setAttribute('aria-pressed', liveFollow ? 'true' : 'false');
+      btn.title = liveFollow
+        ? 'The page follows the live segment — tap to switch off'
+        : 'Auto-scroll is off — tap to follow the live segment again';
+    }
+
+    function pauseLiveFollow(ms){ liveFollowPausedUntil = Date.now() + (ms || 20000); }
+    function liveFollowActive(){ return liveFollow && Date.now() >= liveFollowPausedUntil; }
+
+    // bring the live segment into view — only when the live segment changes (or when forced)
+    function revealLiveSegment(liveEl, force){
+      if(!liveEl) return;
+      if(!force && !liveFollowActive()) return;
+      const panel = document.querySelector('.program-panel.active');
+      const signature = (panel ? panel.id : '') + '|' + (liveEl.dataset.start || '') + '-' + (liveEl.dataset.end || '');
+      if(!force && signature === lastLiveSignature) return;   // already showing this segment's neighbourhood
+      if(force && signature === lastLiveSignature && (Date.now() - lastLiveScrollAt) < 2000) return;   // just centred it
+      lastLiveSignature = signature;
+      lastLiveScrollAt = Date.now();
+      const rect = liveEl.getBoundingClientRect ? liveEl.getBoundingClientRect() : null;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      const comfortable = rect && vh ? (rect.top > vh * 0.10 && rect.bottom < vh * 0.90) : false;
+      if(!force && comfortable) return;                        // it is already comfortably on screen
+      try{ liveEl.scrollIntoView({behavior:'smooth', block:'center'}); }
+      catch(e){ try{ liveEl.scrollIntoView(); }catch(e2){} }
+    }
+
     // ===== NOW HIGHLIGHT — always highlight the programme that is live by DATE and TIME =====
     // Both programmes run overnight 19:30 -> 05:00 (570 minutes).
     // Crossover Night is dated: it begins 31 December 19:30 and ends 1 January 05:00 —
@@ -1438,9 +1964,9 @@
         }
       });
 
-      if(scrollToLive && liveEl){
-        try{ if(liveEl.scrollIntoView) liveEl.scrollIntoView({behavior:'smooth', block:'center'}); }catch(e){}
-      }
+      // AUTO-SCROLL — show the segment that is live (on open, at 19:30, and at
+      // every change of segment while the programme runs)
+      if(liveEl) revealLiveSegment(liveEl, !!scrollToLive);
       return liveEl;
     }
 
@@ -1466,7 +1992,43 @@
     window.addEventListener('focus', () => highlightSegment());
     updateCountdown();
     autoOpenCrossoverIfLive();
-    highlightSegment(true);   // once on open: highlight the live item and scroll it into view
+
+    // 📍 Auto-scroll button: on / off (remembered on this device)
+    (function(){
+      const btn = followButtonEl();
+      updateFollowButton();
+      if(btn){
+        btn.addEventListener('click', function(){
+          liveFollow = !liveFollow;
+          try{ localStorage.setItem(LIVE_FOLLOW_KEY, liveFollow ? 'on' : 'off'); }catch(e){}
+          if(liveFollow){
+            liveFollowPausedUntil = 0;
+            lastLiveSignature = null;
+            updateFollowButton();
+            highlightSegment(true);      // jump back to the live segment straight away
+          } else {
+            updateFollowButton();
+          }
+        });
+      }
+      // scrolling by hand pauses the auto-scroll for 20 seconds, then it takes over again
+      ['wheel','touchstart','touchmove','keydown'].forEach(function(evt){
+        window.addEventListener(evt, function(e){
+          if(evt === 'keydown'){
+            const k = (e && e.key) || '';
+            if(!/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(k)) return;
+          }
+          pauseLiveFollow(20000);
+        }, {passive:true});
+      });
+      // coming back to the tab re-centres on whatever is live at that moment
+      document.addEventListener('visibilitychange', function(){
+        if(!document.hidden && liveFollowActive()){ lastLiveSignature = null; highlightSegment(true); }
+      });
+    })();
+
+    highlightSegment(true);   // on open: highlight the live segment and bring it on screen
   </script>
-</body>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a72940580b561b23',t:'MTc5ODcxOTc2Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a72940580b561b23',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
